@@ -55,7 +55,7 @@ No game files are included. You need your own copy, dumped from your own PS4.
 - **[Free camera, live world](#photo-mode):** unfreeze the world and keep the free camera. Watch
   events unfold from any angle you like, or play the game itself from that angle while the camera
   stays where you put it.
-- **[ICO horns](#ico-horns-only-in-this-port):** the Horned Apparel outfit finally gives the boy
+- **[ICO horns](docs/extras.md#made-for-ico-fans-ico-horns):** the Horned Apparel outfit finally gives the boy
   Ico's horns. Optional, off by default.
 - **[Boy's look](docs/extras.md#the-boys-look):** *"Be among the chosen ones,"* the game tells
   you. Now you get to pick which one. Play as any of the village children, or as the tattoo boy.
@@ -63,7 +63,7 @@ No game files are included. You need your own copy, dumped from your own PS4.
 - **[Tattoos](docs/extras.md#the-boys-tattoos):** choose how the tattoos on the boy's skin look for
   the whole game: as in the story, none, full, full and glowing, or faded. Only his skin changes.
   Off by default.
-- **[Foxtail toy](#foxtail-toy-only-in-this-port):** the developers cut the boy's foxtail toy
+- **[Foxtail toy](docs/extras.md#the-foxtail-toy):** the developers cut the boy's foxtail toy
   (nekojarashi, "cat teaser") before release. We remade it: the boy waves it, claps, and Trico
   pounces like a cat. Optional, off by default.
 - **[Quit directly](#controllers-and-languages):** quit the game from anywhere with a controller
