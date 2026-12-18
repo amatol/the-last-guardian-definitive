@@ -66,7 +66,6 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_SEMA_FAST` | value starting with `0` = off (default on) | debug | #41 fast semaphores: each has its own lock and an ID table; launcher Debug > Flags can turn it off. |
 | `TLG_SENSOR_MODE` | value starting with `1` = on (default off) | player | Allows sensor mode, where L3+R3 or TLG_MOTION_BUTTON toggles stick-driven tilt and shake for motion prompts. |
 | `TLG_STICK_DEADZONE` | fraction 0..0.5 (default 0.10) | player | Stick dead zone against drift; rest of the range is rescaled; set by the launcher from its stick_deadzone percent. It is the whole dead zone: the game's own 25 % is taken out where the sticks are handed to the game (issue 351). |
-| `TLG_LEGACY_STICK_DEADZONE` | value starting with `1` = on (default off) | debug | The sticks go to the game as they are, so the stick dead zone adds to the game's own 25 % (0 % acts as 25 %, 50 % as 62.5 %), as before issue 351. |
 | `TLG_STICK_DEADZONE_RIGHT` | fraction 0..0.5 (default: same as TLG_STICK_DEADZONE) | player | Separate dead zone for the right stick; set by the launcher. |
 | `TLG_WALK_STICK` | fraction 0.1..1 (default 0.5) | test | How far the move keys push the left stick while the walk key (default Left Ctrl) is held (issue #154). |
 | `TLG_STOP_REPORT_MS` | milliseconds, 0/unset = off | debug | Logs every thread's state when no frame comes for that long, and again at 2, 4 and 8 times it; launcher Advanced logging sets 250. |
@@ -96,6 +95,7 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_JOB_BLOCKED_SLEEP` | `1` = on (default off) | test | When only parked jobs are left, one worker watches and the others sleep. Measured slower. |
 | `TLG_LEGACY_ENGINE_LOADING` | value starting with `1` = on (default off) | debug | Gives the game's resource loading and streaming threads back to the engine. |
 | `TLG_LEGACY_ENGINE_SOUND` | value starting with `1` = on (default off) | debug | Gives the game's sound engine and per-frame sound task back to the engine. |
+| `TLG_LEGACY_STICK_DEADZONE` | value starting with `1` = on (default off) | debug | The sticks go to the game as they are, so the stick dead zone adds to the game's own 25 % (0 % acts as 25 %, 50 % as 62.5 %), as before issue 351. |
 | `TLG_LOG` | comma list `<category>:<level>`, categories CP, RASTER, UPLOAD, IMAGE, BUFFER, GEN, HOOK, GATE, PRESENT, GPU, RUNTIME, SAVE or ALL; levels error, warn, info, trace (default: every category warn) | debug | Log level per category of the renderer's own log (e.g. `GEN:trace,ALL:info`). |
 | `TLG_PAD_REPLAY_AFTER` | `<event text>@<ms>` (default unset) | test | The pad replay starts that many ms after the first timeline event containing the text, instead of waiting for `replay` in TLG_PAD_FILE. |
 | `TLG_PAD_REPLAY_SYNC` | timeline file of the recording (default unset = off) | test | Keeps the replay clock in step with the recorded run: at each recorded cutscene or scene event the replay time is set to the recorded time. |
