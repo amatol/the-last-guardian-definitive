@@ -2245,7 +2245,7 @@ static uint64_t door_title_mgr;                 /* the manager of the title scre
 static int door_title, door_extending, door_leaving;
 static uint32_t door_hide_pc;
 static float door_row;                          /* TLG_DOOR_LABEL=fixed: the row's height in 1080p pixels */
-static float door_label_x, door_label_y;        /* the label's place: the game's own, 1920x1080 layout units */
+static uint64_t door_label_xy;                  /* atomic: the label's place (two floats, x low), the game's own, 1920x1080 layout units */
 static uint64_t door_last_pick, door_cursor_seen, door_list_seen, door_label_seen;
 static int door_from_list, door_show_pending;   /* atomics: the overlay thread closes */
 static _Thread_local int door_own;              /* our own requests pass unfiltered */
@@ -2350,14 +2350,20 @@ static ABI uintptr_t door_list(uint64_t list_var, uint64_t count_var, uint64_t m
      * corrected by door_cursor) gives the cursor's spot after the list helper's shift, and the other
      * rows' text starts the game's gap (door_width_c) right of their cursor. These are 1920x1080
      * layout units on every screen shape and with both renderers; the overlay maps them onto the
-     * interface's area. Until the game has placed the row the label waits (door_label_seen). */
+     * interface's area. Until the game has the row's picture and a place for it, the label waits
+     * (door_label_seen stays old), as it waits for the cursor and the list below. For the title row the
+     * place function runs door_cursor, which needs door_title_mgr and door_copy[0]: both are set above. */
     const uint64_t pc_entry = door_entry(mgr, pc);
-    if (pc_entry) {
+    if (pc_entry && *(uint64_t *)(uintptr_t)(pc_entry + 0x20)) {
         float at[2] = {0.0f, 0.0f};
         ((DoorPlace)(image + door_place))(at, pc_entry);
-        door_label_x = at[0] - door_cursor_shift(pc_entry) + *(const float *)(image + door_width_c);
-        door_label_y = at[1];
-        door_label_seen = now;
+        if (at[0] > 0.0f && at[1] > 0.0f) {
+            const float xy[2] = {at[0] - door_cursor_shift(pc_entry) + *(const float *)(image + door_width_c), at[1]};
+            uint64_t packed;
+            memcpy(&packed, xy, sizeof packed);
+            __atomic_store_n(&door_label_xy, packed, __ATOMIC_RELAXED);
+            __atomic_store_n(&door_label_seen, now, __ATOMIC_RELEASE);
+        }
     }
     *(uint64_t *)(uintptr_t)list_var = (uint64_t)(uintptr_t)copy;
     *(uint32_t *)(uintptr_t)count_var = count + 1;
@@ -2577,8 +2583,11 @@ int tlg_door_label(float *x, float *y, int *title) {
     if (tlg_door_label_fixed()) {
         *x = 199.0f; *y = door_row;
     } else {
-        if (now - door_label_seen > 150) return 0;
-        *x = door_label_x; *y = door_label_y;
+        if (now - __atomic_load_n(&door_label_seen, __ATOMIC_ACQUIRE) > 150) return 0;
+        const uint64_t packed = __atomic_load_n(&door_label_xy, __ATOMIC_RELAXED);
+        float xy[2];
+        memcpy(xy, &packed, sizeof xy);
+        *x = xy[0]; *y = xy[1];
     }
     *title = door_title;
     return 1;

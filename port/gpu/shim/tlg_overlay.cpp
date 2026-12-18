@@ -3401,9 +3401,10 @@ std::string GamePhotoButtons(bool xbox) {
 /// tlg: while the game's pause menu is open: the shortcuts with the player's own buttons, as a
 /// two-column list (buttons | action) like the photo mode help.
 // Where the game's 2D interface lands in the window (issue 346). The game places its menu rows in
-// 1920x1080 layout units spread over its whole interface canvas: a row the place function puts at x
-// 147.5 starts at 7.7% of the width on 16:9, 16:10 and 21:9 canvases alike, and its height is a share
-// of the canvas height the same way. The canvas covers:
+// 1920x1080 layout units spread over its whole interface canvas (measured on this box with both
+// renderers, issue 346: the Options rows' text starts at layout x 147.5, 7.7% of the width, on 16:9 and
+// 16:10; the 21:9 number the label used before, 199, is the same share of a 2592-wide canvas), and its
+// height is a share of the canvas height the same way. The canvas covers:
 // - the picture, not the window (letterbox bars when the window has another shape than the render
 //   resolution, public issue 151; both presenters report it with SetPicture): with both renderers on
 //   16:9 and wider screens, and with the new engine on taller ones (the game's own taller canvas,
