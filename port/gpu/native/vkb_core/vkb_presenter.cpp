@@ -651,8 +651,11 @@ bool Presenter::PresentImage(Frame* frame, vk::Image source, bool real, bool is_
     cmdbuf.clearColorImage(swapchain_image, vk::ImageLayout::eTransferDstOptimal, vk::ClearColorValue{std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f}}, ColorRange);
     const vk::MemoryBarrier clear_done{.srcAccessMask = vk::AccessFlagBits::eTransferWrite, .dstAccessMask = vk::AccessFlagBits::eTransferWrite};
     cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer, vk::DependencyFlagBits::eByRegion, clear_done, {}, {});
-    cmdbuf.blitImage(source, vk::ImageLayout::eTransferSrcOptimal, swapchain_image, vk::ImageLayout::eTransferDstOptimal,
-                     BlitFit(frame->width, frame->height, extent.width, extent.height), vk::Filter::eLinear);
+    const vk::ImageBlit fit = BlitFit(frame->width, frame->height, extent.width, extent.height);
+    cmdbuf.blitImage(source, vk::ImageLayout::eTransferSrcOptimal, swapchain_image, vk::ImageLayout::eTransferDstOptimal, fit, vk::Filter::eLinear);
+    // where the picture lands in the window (letterbox bars): the overlay lines its pieces up with the game's interface there (issue 346)
+    TlgOverlay::SetPicture(fit.dstOffsets[0].x, fit.dstOffsets[0].y, u32(fit.dstOffsets[1].x - fit.dstOffsets[0].x),
+                           u32(fit.dstOffsets[1].y - fit.dstOffsets[0].y));
     // F12 / Shift+F12, the glitch marker and the frame walk: a copy of the game frame, before the overlay (native/native_capture.h)
     if (real && !is_reusing_frame) {
         // photo mode's Cross and the menu's Print Screen ask the overlay for a picture; under ours it is our capture (user/screenshots)
