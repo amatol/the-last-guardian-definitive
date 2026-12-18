@@ -385,7 +385,9 @@ std::atomic<u64> c_ui_unused{0}; ///< interface frames the HDR output pass did n
 /// Issue 347: the engine's HDR output pass, one per HDR frame (HdrOutputPassRecorded). Its count marks the frame: up_hdr filled before the last one is
 /// an earlier frame's (ui_epoch); its time says HDR output is on (the plain enlargement only then)
 std::atomic<u64> hdr_out_passes{0};
-std::atomic<s64> hdr_out_last_ns{0};
+std::atomic<bool> game_hdr{false}; ///< the game chose HDR output (sceVideoOutConfigureOutputMode BT.2020 PQ; NoteGameHdr)
+std::atomic<u64> c_ui_left_small{0}; ///< HDR interface draws left in the render-size frame (no session, no HDR, switch off: HdrUiDraw false)
+std::atomic<u64> c_ui_no_depth{0};   ///< interface draws lost: the frame was enlarged but the depth stand-in could not be made
 u64 ui_epoch = 0; ///< hdr_out_passes when up_hdr was last filled for the interface
 u64 ui_depth_frame = ~0ull; ///< the c_ui_frames value the stand-in was last cleared for
 
@@ -1683,24 +1685,26 @@ bool HdrUiDraw(float width, bool clip_disabled) {
     if (off || clip_disabled || width <= static_cast<float>(Sizes().rw) + 0.5f) {
         return false;
     }
-    if (UpscaleNow()) {
+    // issue 347: also when the AA does not upscale, while the game draws its HDR output (its interface then goes into the float frame that the HDR
+    // output pass enlarges; in SDR it is drawn after the game's own enlarge pass and never comes here)
+    if (UpscaleNow() || (HdrUiEnlargeSwitch() && Sizes().session && game_hdr.load(std::memory_order_relaxed))) {
         return true;
     }
-    // issue 347: the AA does not upscale; only while the game's HDR output runs (its pass recorded within the last second): the interface is then drawn
-    // into the float frame that pass enlarges (in SDR it is drawn after the game's own enlarge pass and never comes here)
-    const s64 since = std::chrono::steady_clock::now().time_since_epoch().count() - hdr_out_last_ns.load(std::memory_order_relaxed);
-    return HdrUiEnlargeSwitch() && Sizes().session && hdr_out_passes.load(std::memory_order_relaxed) != 0 && since >= 0 &&
-           since < std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::seconds(1)).count();
+    c_ui_left_small.fetch_add(1, std::memory_order_relaxed);
+    return false;
+}
+
+void NoteGameHdr(bool hdr) {
+    game_hdr.store(hdr, std::memory_order_relaxed);
 }
 
 void HdrOutputPassRecorded() {
-    if (ui_active) {
+    hdr_out_passes.fetch_add(1, std::memory_order_relaxed);
+    if (ui_active && HdrUiEnlargeSwitch()) {
         // the interface image of this frame was not taken by the pass (RunUpscaleHdr did not run for it): counted, and not used for the next frame
         ui_active = false;
         c_ui_unused.fetch_add(1, std::memory_order_relaxed);
     }
-    hdr_out_passes.fetch_add(1, std::memory_order_relaxed);
-    hdr_out_last_ns.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
 }
 
 /// Issue 347: the interface's output-size image when the AA does not upscale this frame (AA off or not upscaling, an AA that failed or was switched off
@@ -1774,7 +1778,8 @@ bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, 
         fresh = up_pending.valid; // a frame not upscaled yet (a new combine since the last interface draw)
     }
     const u64 epoch = hdr_out_passes.load(std::memory_order_relaxed);
-    if (!ui_active || fresh || frame != ui_frame || epoch != ui_epoch) { // issue 347: an HDR output pass since the fill = a new frame
+    // issue 347: an HDR output pass since the fill = a new frame (with the switch; =0: as before)
+    if (!ui_active || fresh || frame != ui_frame || (HdrUiEnlargeSwitch() && epoch != ui_epoch)) {
         ui_active = false;
         Pending p;
         {
@@ -1795,7 +1800,13 @@ bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, 
     if (depth_image) {
         Input d;
         if (!Facts(depth_image, d) || !d.depth || !EnsureUiDepth(up_hdr_w, up_hdr_h, d.format)) {
-            return false; // the frame is upscaled already: the HDR output pass samples it without this draw (better than a second upscale)
+            // the frame is upscaled already: the HDR output pass samples it without this draw (better than a second upscale); counted and said once
+            static std::atomic<bool> said{false};
+            c_ui_no_depth.fetch_add(1, std::memory_order_relaxed);
+            if (!said.exchange(true, std::memory_order_relaxed)) {
+                LOG_ERROR(Render_Vulkan, "vkb aa: an HDR interface draw is lost: its output-size depth/stencil stand-in could not be made");
+            }
+            return false;
         }
         if (ui_depth_frame != c_ui_frames.load(std::memory_order_relaxed)) {
             // cleared once per frame (depth 1, stencil 0, as a fresh target): the interface does not test against the scene
@@ -2500,7 +2511,9 @@ nlohmann::json Report() {
             {"hdr_ui_enlarge", {{"switch", HdrUiEnlargeSwitch()}, {"frames", c_ui_plain.load()}, {"refused_image", c_ui_plain_failed[0].load()},
                                 {"refused_format", c_ui_plain_failed[1].load()}, {"refused_output_image", c_ui_plain_failed[2].load()},
                                 {"refused_output_size", c_ui_plain_failed[3].load()}, {"interface_frames_used", c_ui_used.load()},
-                                {"interface_frames_unused", c_ui_unused.load()}, {"hdr_output_passes", hdr_out_passes.load()}}}, // issue 347
+                                {"interface_frames_unused", c_ui_unused.load()}, {"hdr_output_passes", hdr_out_passes.load()},
+                                {"game_hdr", game_hdr.load()}, {"interface_draws_left_small", c_ui_left_small.load()},
+                                {"interface_draws_lost_no_depth", c_ui_no_depth.load()}}}, // issue 347
             {"unusable", c_unusable.load()},
             {"failed", c_failed.load()},
             {"history_resets", c_resets.load()},

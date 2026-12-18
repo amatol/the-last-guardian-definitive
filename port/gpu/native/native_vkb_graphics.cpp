@@ -1249,7 +1249,7 @@ struct DrawJob final : Stream::Job {
     u32 color_format0{};
     bool record{};    ///< R3: a record-mode draw: its resources are in its row (push row base), the global set is bound
     bool hdr_out{};   ///< the engine's HDR output pass with an upscale session: `image_map` holds its images (Aa::RunUpscaleHdr)
-    bool hdr_pass{};  ///< the engine's HDR output pass (any session; issue 347: Aa::HdrOutputPassRecorded after it)
+    bool hdr_pass{};  ///< the engine's HDR output pass in an upscale session, mapped or not (issue 347: Aa::HdrOutputPassRecorded after it)
     std::vector<std::pair<u32, VkImage>> image_map; ///< index into b.images -> the image it views (the HDR output pass only; empty otherwise)
     void Run(vk::CommandBuffer cmd) override;
     static void* operator new(size_t) {
