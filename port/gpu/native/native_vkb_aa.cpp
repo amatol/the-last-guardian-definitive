@@ -379,6 +379,8 @@ bool ui_active = false;      ///< this frame's interface draws into up_hdr (the 
 vk::Image ui_frame{};        ///< the render-size float frame they were sent away from
 std::atomic<u64> c_ui_frames{0}, c_ui_draws{0};
 std::atomic<u64> c_ui_plain{0}; ///< issue 347: interface frames enlarged plainly (the AA did not upscale them)
+std::array<std::atomic<u64>, 4> c_ui_plain_failed{}; ///< issue 347: plain enlargements refused (EnlargeHdrForUi: image, format, output image)
+std::atomic<u64> c_ui_used{0}; ///< interface frames the HDR output pass sampled (RunUpscaleHdr); equal to hdr_ui_frames when none is left unused
 u64 ui_depth_frame = ~0ull; ///< the c_ui_frames value the stand-in was last cleared for
 
 // Issue 42 (part s): RCAS passes after the AA, as the normal renderer's ExtraSharpen / DlssSharpen; the result ping-pongs between `output` and this image
@@ -1643,6 +1645,7 @@ bool RunUpscaleHdr(vk::CommandBuffer cmd, std::span<const vk::Image> reads, vk::
         Barrier(cmd);
         source = ui_frame;
         upscaled = up_hdr_view;
+        c_ui_used.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
     Pending p;
@@ -1680,8 +1683,41 @@ bool HdrUiDraw(float width, bool clip_disabled) {
 bool EnlargeHdrForUi(vk::CommandBuffer cmd, vk::Image frame) {
     const UpscaleSizes& z = Sizes();
     Input f;
-    if (instance == nullptr || !z.session || !Facts(frame, f) || f.depth || f.width >= z.ow || f.height >= z.oh || !EnsureUpscaleHdr(z.ow, z.oh, f.format)) {
+    const auto refuse = [](u32 reason, const char* why) {
+        // said once per reason in the log; the counters keep the number (the interface then stays in the render-size frame, as before issue 347)
+        static std::array<std::atomic<bool>, 4> said{};
+        c_ui_plain_failed[reason].fetch_add(1, std::memory_order_relaxed);
+        if (!said[reason].exchange(true, std::memory_order_relaxed)) {
+            LOG_ERROR(Render_Vulkan, "vkb aa: the HDR interface could not be enlarged to the output size ({}): it stays in the render-size frame", why);
+        }
         return false;
+    };
+    if (instance == nullptr || !z.session || !Facts(frame, f) || f.depth) {
+        return refuse(0, "its frame is not a known colour image of an upscale session");
+    }
+    // the real render size (the targets are allocated aligned, as in UpscaleHdrFrame)
+    const u32 w = std::min(f.width, z.rw), h = std::min(f.height, z.rh);
+    // asked once per format: a linear blit from the frame's format into the same format (B10G11R11 on every driver seen; the AA path blits into up_hdr too)
+    static std::mutex format_mutex;
+    static std::unordered_map<VkFormat, bool> format_ok;
+    bool can_blit = false;
+    {
+        std::scoped_lock lock{format_mutex};
+        const auto it = format_ok.find(static_cast<VkFormat>(f.format));
+        if (it != format_ok.end()) {
+            can_blit = it->second;
+        } else {
+            const vk::FormatFeatureFlags have = instance->GetPhysicalDevice().getFormatProperties(f.format).optimalTilingFeatures;
+            const vk::FormatFeatureFlags need = vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst | vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
+            can_blit = (have & need) == need;
+            format_ok.emplace(static_cast<VkFormat>(f.format), can_blit);
+        }
+    }
+    if (!can_blit) {
+        return refuse(1, "the driver cannot blit its format with a linear filter");
+    }
+    if (!EnsureUpscaleHdr(z.ow, z.oh, f.format)) {
+        return refuse(2, "the output-size float image could not be made");
     }
     Core::Vkb::Stream::BreakPass(cmd);
     Barrier(cmd);
@@ -1692,7 +1728,7 @@ bool EnlargeHdrForUi(vk::CommandBuffer cmd, vk::Image frame) {
     cmd.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &to_general});
     const vk::ImageSubresourceLayers layers{vk::ImageAspectFlagBits::eColor, 0, 0, 1};
     const vk::ImageBlit region{.srcSubresource = layers,
-                               .srcOffsets = std::array{vk::Offset3D{0, 0, 0}, vk::Offset3D{s32(f.width), s32(f.height), 1}},
+                               .srcOffsets = std::array{vk::Offset3D{0, 0, 0}, vk::Offset3D{s32(w), s32(h), 1}},
                                .dstSubresource = layers,
                                .dstOffsets = std::array{vk::Offset3D{0, 0, 0}, vk::Offset3D{s32(z.ow), s32(z.oh), 1}}};
     cmd.blitImage(frame, vk::ImageLayout::eGeneral, vk::Image{up_hdr}, vk::ImageLayout::eGeneral, region, vk::Filter::eLinear);
@@ -2430,7 +2466,9 @@ nlohmann::json Report() {
             {"motion_passes", c_motion_passes.load()},
             {"runs", c_runs.load()},
             {"combines_without_inputs", c_no_inputs.load()},
-            {"hdr_ui_enlarge", {{"switch", HdrUiEnlargeSwitch()}, {"frames", c_ui_plain.load()}}}, // issue 347: interface frames enlarged plainly
+            {"hdr_ui_enlarge", {{"switch", HdrUiEnlargeSwitch()}, {"frames", c_ui_plain.load()}, {"refused_image", c_ui_plain_failed[0].load()},
+                                {"refused_format", c_ui_plain_failed[1].load()}, {"refused_output_image", c_ui_plain_failed[2].load()},
+                                {"interface_frames_used", c_ui_used.load()}}}, // issue 347
             {"unusable", c_unusable.load()},
             {"failed", c_failed.load()},
             {"history_resets", c_resets.load()},
