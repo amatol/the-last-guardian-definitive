@@ -130,6 +130,9 @@ struct HdrUiTargets {
     vk::Extent2D extent{};
 };
 bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth, HdrUiTargets& out);
+/// Issue 347: the engine's HDR output pass was recorded (every HDR frame ends with it; called after RunUpscaleHdr's place, also when its images were
+/// not mapped). Marks the frame for HdrUiTarget and tells HdrUiDraw that HDR output is on.
+void HdrOutputPassRecorded();
 
 /// F2: what frame generation reads of the newest frame the AA ran on: the scene depth and the motion in render pixels (previous - current). False: nothing new.
 struct FgInputs {

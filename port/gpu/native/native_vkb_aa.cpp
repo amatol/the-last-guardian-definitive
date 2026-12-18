@@ -381,6 +381,12 @@ std::atomic<u64> c_ui_frames{0}, c_ui_draws{0};
 std::atomic<u64> c_ui_plain{0}; ///< issue 347: interface frames enlarged plainly (the AA did not upscale them)
 std::array<std::atomic<u64>, 4> c_ui_plain_failed{}; ///< issue 347: plain enlargements refused (EnlargeHdrForUi: image, format, output image)
 std::atomic<u64> c_ui_used{0}; ///< interface frames the HDR output pass sampled (RunUpscaleHdr); equal to hdr_ui_frames when none is left unused
+std::atomic<u64> c_ui_unused{0}; ///< interface frames the HDR output pass did not sample (it ran without RunUpscaleHdr, or read another frame)
+/// Issue 347: the engine's HDR output pass, one per HDR frame (HdrOutputPassRecorded). Its count marks the frame: up_hdr filled before the last one is
+/// an earlier frame's (ui_epoch); its time says HDR output is on (the plain enlargement only then)
+std::atomic<u64> hdr_out_passes{0};
+std::atomic<s64> hdr_out_last_ns{0};
+u64 ui_epoch = 0; ///< hdr_out_passes when up_hdr was last filled for the interface
 u64 ui_depth_frame = ~0ull; ///< the c_ui_frames value the stand-in was last cleared for
 
 // Issue 42 (part s): RCAS passes after the AA, as the normal renderer's ExtraSharpen / DlssSharpen; the result ping-pongs between `output` and this image
@@ -1639,6 +1645,7 @@ bool RunUpscaleHdr(vk::CommandBuffer cmd, std::span<const vk::Image> reads, vk::
         // the interface drew into up_hdr (HdrUiTarget upscaled the frame before it): the HDR output pass samples that one, no second upscale
         ui_active = false;
         if (up_hdr == VK_NULL_HANDLE || std::find(reads.begin(), reads.end(), ui_frame) == reads.end()) {
+            c_ui_unused.fetch_add(1, std::memory_order_relaxed);
             return false;
         }
         Core::Vkb::Stream::BreakPass(cmd);
@@ -1658,7 +1665,7 @@ bool RunUpscaleHdr(vk::CommandBuffer cmd, std::span<const vk::Image> reads, vk::
 
 /// Issue 347 switch TLG_VKB_HDR_UI_ENLARGE (default on): the HDR interface gets its output-size image also when the AA does not upscale the frame.
 /// TLG_VKB_HDR_UI_ENLARGE=0: the old way (the interface stays in the render-size frame then: start logos and menus off centre, too big, cut off)
-bool HdrUiEnlargeSwitch() {
+static bool HdrUiEnlargeSwitch() {
     static const bool on = [] {
         const char* e = std::getenv("TLG_VKB_HDR_UI_ENLARGE");
         return e == nullptr || e[0] != '0';
@@ -1673,7 +1680,27 @@ bool HdrUiDraw(float width, bool clip_disabled) {
     }();
     // the frame is drawn below the output size (an upscale session: the Quality row): the interface's output-size viewport does not fit it, whether the
     // AA upscales this frame or not (HdrUiTarget enlarges plainly then)
-    return !off && !clip_disabled && (HdrUiEnlargeSwitch() ? Sizes().session : UpscaleNow()) && width > static_cast<float>(Sizes().rw) + 0.5f;
+    if (off || clip_disabled || width <= static_cast<float>(Sizes().rw) + 0.5f) {
+        return false;
+    }
+    if (UpscaleNow()) {
+        return true;
+    }
+    // issue 347: the AA does not upscale; only while the game's HDR output runs (its pass recorded within the last second): the interface is then drawn
+    // into the float frame that pass enlarges (in SDR it is drawn after the game's own enlarge pass and never comes here)
+    const s64 since = std::chrono::steady_clock::now().time_since_epoch().count() - hdr_out_last_ns.load(std::memory_order_relaxed);
+    return HdrUiEnlargeSwitch() && Sizes().session && hdr_out_passes.load(std::memory_order_relaxed) != 0 && since >= 0 &&
+           since < std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::seconds(1)).count();
+}
+
+void HdrOutputPassRecorded() {
+    if (ui_active) {
+        // the interface image of this frame was not taken by the pass (RunUpscaleHdr did not run for it): counted, and not used for the next frame
+        ui_active = false;
+        c_ui_unused.fetch_add(1, std::memory_order_relaxed);
+    }
+    hdr_out_passes.fetch_add(1, std::memory_order_relaxed);
+    hdr_out_last_ns.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
 }
 
 /// Issue 347: the interface's output-size image when the AA does not upscale this frame (AA off or not upscaling, an AA that failed or was switched off
@@ -1694,6 +1721,9 @@ bool EnlargeHdrForUi(vk::CommandBuffer cmd, vk::Image frame) {
     };
     if (instance == nullptr || !z.session || !Facts(frame, f) || f.depth) {
         return refuse(0, "its frame is not a known colour image of an upscale session");
+    }
+    if (f.width >= z.ow || f.height >= z.oh) {
+        return refuse(3, "its frame is at the output size already");
     }
     // the real render size (the targets are allocated aligned, as in UpscaleHdrFrame)
     const u32 w = std::min(f.width, z.rw), h = std::min(f.height, z.rh);
@@ -1743,7 +1773,8 @@ bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, 
         std::scoped_lock lock{mutex};
         fresh = up_pending.valid; // a frame not upscaled yet (a new combine since the last interface draw)
     }
-    if (!ui_active || fresh || frame != ui_frame) {
+    const u64 epoch = hdr_out_passes.load(std::memory_order_relaxed);
+    if (!ui_active || fresh || frame != ui_frame || epoch != ui_epoch) { // issue 347: an HDR output pass since the fill = a new frame
         ui_active = false;
         Pending p;
         {
@@ -1757,7 +1788,7 @@ bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, 
         if (!upscaled && !(HdrUiEnlargeSwitch() && EnlargeHdrForUi(cmd, frame))) {
             return false;
         }
-        ui_active = true, ui_frame = frame;
+        ui_active = true, ui_frame = frame, ui_epoch = epoch;
         c_ui_frames.fetch_add(1, std::memory_order_relaxed);
     }
     out = {};
@@ -2468,7 +2499,8 @@ nlohmann::json Report() {
             {"combines_without_inputs", c_no_inputs.load()},
             {"hdr_ui_enlarge", {{"switch", HdrUiEnlargeSwitch()}, {"frames", c_ui_plain.load()}, {"refused_image", c_ui_plain_failed[0].load()},
                                 {"refused_format", c_ui_plain_failed[1].load()}, {"refused_output_image", c_ui_plain_failed[2].load()},
-                                {"interface_frames_used", c_ui_used.load()}}}, // issue 347
+                                {"refused_output_size", c_ui_plain_failed[3].load()}, {"interface_frames_used", c_ui_used.load()},
+                                {"interface_frames_unused", c_ui_unused.load()}, {"hdr_output_passes", hdr_out_passes.load()}}}, // issue 347
             {"unusable", c_unusable.load()},
             {"failed", c_failed.load()},
             {"history_resets", c_resets.load()},
