@@ -117,7 +117,8 @@ bool RunUpscaleHdr(vk::CommandBuffer cmd, std::span<const vk::Image> reads, vk::
 /// top-left part fits, then the enlarge blows it up: big, cut-off text). True: a draw of that kind (any thread; `width` its first viewport's, not
 /// clip-disabled; an upscale session, whether the AA upscales or not). Such draws go alone (no lean/batch path). Switch TLG_VKB_HDR_UI=0: off (the old
 /// way); TLG_VKB_HDR_UI_ENLARGE=0: only when the AA upscales (before issue 347)
-[[nodiscard]] bool HdrUiDraw(float width, bool clip_disabled);
+/// `count`: the call made when the draw is recorded into its pass (once per draw): a draw left in the render-size frame with HDR on in a session is counted
+[[nodiscard]] bool HdrUiDraw(float width, bool clip_disabled, bool count = false);
 /// Recording thread, recording lock held, before such a draw's pass begins: `frame` its colour target (the float frame), `depth` its depth target (null: none).
 /// The first call of a frame upscales the frame into an output-size float image of ours (the AA's upscale; when the AA does not upscale this frame, a
 /// plain enlargement, issue 347) and readies an output-size depth/stencil stand-in; the draw then draws into those (`color` / `depth`, GENERAL, `extent`).

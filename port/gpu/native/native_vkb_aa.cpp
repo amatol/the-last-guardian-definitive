@@ -386,7 +386,7 @@ std::atomic<u64> c_ui_unused{0}; ///< interface frames the HDR output pass did n
 /// an earlier frame's (ui_epoch); its time says HDR output is on (the plain enlargement only then)
 std::atomic<u64> hdr_out_passes{0};
 std::atomic<bool> game_hdr{false}; ///< the game chose HDR output (sceVideoOutConfigureOutputMode BT.2020 PQ; NoteGameHdr)
-std::atomic<u64> c_ui_left_small{0}; ///< HDR interface draws left in the render-size frame (no session, no HDR, switch off: HdrUiDraw false)
+std::atomic<u64> c_ui_left_small{0}; ///< HDR interface draws (HDR on, upscale session) left in the render-size frame: HdrUiDraw false at the pass
 std::atomic<u64> c_ui_no_depth{0};   ///< interface draws lost: the frame was enlarged but the depth stand-in could not be made
 u64 ui_epoch = 0; ///< hdr_out_passes when up_hdr was last filled for the interface
 u64 ui_depth_frame = ~0ull; ///< the c_ui_frames value the stand-in was last cleared for
@@ -1675,7 +1675,7 @@ static bool HdrUiEnlargeSwitch() {
     return on;
 }
 
-bool HdrUiDraw(float width, bool clip_disabled) {
+bool HdrUiDraw(float width, bool clip_disabled, bool count) {
     static const bool off = [] {
         const char* e = std::getenv("TLG_VKB_HDR_UI");
         return e != nullptr && e[0] == '0';
@@ -1690,7 +1690,9 @@ bool HdrUiDraw(float width, bool clip_disabled) {
     if (UpscaleNow() || (HdrUiEnlargeSwitch() && Sizes().session && game_hdr.load(std::memory_order_relaxed))) {
         return true;
     }
-    c_ui_left_small.fetch_add(1, std::memory_order_relaxed);
+    if (count && Sizes().session && game_hdr.load(std::memory_order_relaxed)) {
+        c_ui_left_small.fetch_add(1, std::memory_order_relaxed); // the fault of issue 347 (switch off, or the AA neither upscales nor the switch is on)
+    }
     return false;
 }
 

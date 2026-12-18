@@ -3698,7 +3698,7 @@ void DrawJob::Run(vk::CommandBuffer cmd) {
     const Stream::Pass* use_pass = &pass;
     std::span<const Stream::Use> use_attachments{attachment_uses.data(), attachment_uses.size()};
     if (color_format0 == static_cast<u32>(vk::Format::eB10G11R11UfloatPack32) && pass.color_count == 1 && !attachment_uses.empty() &&
-        static_cast<float>(pass.extent.width) < fixed.viewports[0].width && Core::Vkb::Aa::HdrUiDraw(fixed.viewports[0].width, fixed.clip_disabled)) [[unlikely]] {
+        static_cast<float>(pass.extent.width) < fixed.viewports[0].width && Core::Vkb::Aa::HdrUiDraw(fixed.viewports[0].width, fixed.clip_disabled, true)) [[unlikely]] {
         // HDR output: the game's interface draws into the render-size float frame with an output-size viewport (only its top-left part fits; the HDR
         // output pass then blows it up: big, cut-off text). The frame is upscaled now (once a frame) and the interface draws into that output-size image
         // (and an output-size depth/stencil stand-in); the HDR output pass then samples it (RunUpscaleHdr), as the normal renderer's StartEngineHdrUi
