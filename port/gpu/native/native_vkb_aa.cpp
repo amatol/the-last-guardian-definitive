@@ -378,6 +378,7 @@ vk::Format ui_depth_format{};
 bool ui_active = false;      ///< this frame's interface draws into up_hdr (the frame is upscaled already)
 vk::Image ui_frame{};        ///< the render-size float frame they were sent away from
 std::atomic<u64> c_ui_frames{0}, c_ui_draws{0};
+std::atomic<u64> c_ui_plain{0}; ///< issue 347: interface frames enlarged plainly (the AA did not upscale them)
 u64 ui_depth_frame = ~0ull; ///< the c_ui_frames value the stand-in was last cleared for
 
 // Issue 42 (part s): RCAS passes after the AA, as the normal renderer's ExtraSharpen / DlssSharpen; the result ping-pongs between `output` and this image
@@ -1652,12 +1653,52 @@ bool RunUpscaleHdr(vk::CommandBuffer cmd, std::span<const vk::Image> reads, vk::
     return UpscaleHdrFrame(cmd, std::move(p), reads, false, source, upscaled);
 }
 
+/// Issue 347 switch TLG_VKB_HDR_UI_ENLARGE (default on): the HDR interface gets its output-size image also when the AA does not upscale the frame.
+/// TLG_VKB_HDR_UI_ENLARGE=0: the old way (the interface stays in the render-size frame then: start logos and menus off centre, too big, cut off)
+bool HdrUiEnlargeSwitch() {
+    static const bool on = [] {
+        const char* e = std::getenv("TLG_VKB_HDR_UI_ENLARGE");
+        return e == nullptr || e[0] != '0';
+    }();
+    return on;
+}
+
 bool HdrUiDraw(float width, bool clip_disabled) {
     static const bool off = [] {
         const char* e = std::getenv("TLG_VKB_HDR_UI");
         return e != nullptr && e[0] == '0';
     }();
-    return !off && !clip_disabled && UpscaleNow() && width > static_cast<float>(Sizes().rw) + 0.5f;
+    // the frame is drawn below the output size (an upscale session: the Quality row): the interface's output-size viewport does not fit it, whether the
+    // AA upscales this frame or not (HdrUiTarget enlarges plainly then)
+    return !off && !clip_disabled && (HdrUiEnlargeSwitch() ? Sizes().session : UpscaleNow()) && width > static_cast<float>(Sizes().rw) + 0.5f;
+}
+
+/// Issue 347: the interface's output-size image when the AA does not upscale this frame (AA off or not upscaling, an AA that failed or was switched off
+/// after unusable frames, or no scene combine before the interface: start logos, menus, loading screens). The render-size float frame is enlarged plainly
+/// (linear blit, as the normal renderer's EnlargeEngineHdr) into up_hdr; the interface draws there and the HDR output pass samples it (RunUpscaleHdr),
+/// as after an upscale. Without it the interface drew into the render-size frame with its output-size viewport and the HDR output pass blew that up.
+bool EnlargeHdrForUi(vk::CommandBuffer cmd, vk::Image frame) {
+    const UpscaleSizes& z = Sizes();
+    Input f;
+    if (instance == nullptr || !z.session || !Facts(frame, f) || f.depth || f.width >= z.ow || f.height >= z.oh || !EnsureUpscaleHdr(z.ow, z.oh, f.format)) {
+        return false;
+    }
+    Core::Vkb::Stream::BreakPass(cmd);
+    Barrier(cmd);
+    const vk::ImageMemoryBarrier2 to_general{.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands, .srcAccessMask = vk::AccessFlagBits2::eNone,
+                                             .dstStageMask = vk::PipelineStageFlagBits2::eTransfer, .dstAccessMask = vk::AccessFlagBits2::eTransferWrite,
+                                             .oldLayout = vk::ImageLayout::eUndefined, .newLayout = vk::ImageLayout::eGeneral, .image = vk::Image{up_hdr},
+                                             .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}};
+    cmd.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &to_general});
+    const vk::ImageSubresourceLayers layers{vk::ImageAspectFlagBits::eColor, 0, 0, 1};
+    const vk::ImageBlit region{.srcSubresource = layers,
+                               .srcOffsets = std::array{vk::Offset3D{0, 0, 0}, vk::Offset3D{s32(f.width), s32(f.height), 1}},
+                               .dstSubresource = layers,
+                               .dstOffsets = std::array{vk::Offset3D{0, 0, 0}, vk::Offset3D{s32(z.ow), s32(z.oh), 1}}};
+    cmd.blitImage(frame, vk::ImageLayout::eGeneral, vk::Image{up_hdr}, vk::ImageLayout::eGeneral, region, vk::Filter::eLinear);
+    Barrier(cmd);
+    c_ui_plain.fetch_add(1, std::memory_order_relaxed);
+    return true;
 }
 
 bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, HdrUiTargets& out) {
@@ -1675,7 +1716,9 @@ bool HdrUiTarget(vk::CommandBuffer cmd, vk::Image frame, vk::Image depth_image, 
         }
         vk::Image source{};
         vk::ImageView view{};
-        if (!UpscaleHdrFrame(cmd, std::move(p), std::span<const vk::Image>{&frame, 1}, true, source, view)) {
+        // the AA's upscale when it upscales this frame; else (or when it could not) the plain enlargement (issue 347)
+        const bool upscaled = UpscaleNow() && UpscaleHdrFrame(cmd, std::move(p), std::span<const vk::Image>{&frame, 1}, true, source, view);
+        if (!upscaled && !(HdrUiEnlargeSwitch() && EnlargeHdrForUi(cmd, frame))) {
             return false;
         }
         ui_active = true, ui_frame = frame;
@@ -2387,6 +2430,7 @@ nlohmann::json Report() {
             {"motion_passes", c_motion_passes.load()},
             {"runs", c_runs.load()},
             {"combines_without_inputs", c_no_inputs.load()},
+            {"hdr_ui_enlarge", {{"switch", HdrUiEnlargeSwitch()}, {"frames", c_ui_plain.load()}}}, // issue 347: interface frames enlarged plainly
             {"unusable", c_unusable.load()},
             {"failed", c_failed.load()},
             {"history_resets", c_resets.load()},
