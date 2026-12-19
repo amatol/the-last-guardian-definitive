@@ -572,13 +572,13 @@ void TextureCache::InvalidateAlias(Image& image) {
 // were never uploaded again: a stale texture, most often in its smallest mips, which sit at its
 // end (they show at a distance or with a higher texture LOD bias). Their bytes are now remembered
 // when the page stops being watched and compared when the image is used next.
-// TLG_LEGACY_TEXTURE_EDGES=1: the old behaviour.
+// TLG_LEGACY_TEXTURE_EDGES=1, or live the toggle file bit TextureEdgesOld: the old behaviour.
 static bool CheckTextureEdges() {
-    static const bool on = [] {
+    static const bool legacy_env = [] {
         const char* env = std::getenv("TLG_LEGACY_TEXTURE_EDGES");
-        return !(env && env[0] == '1');
+        return env && env[0] == '1';
     }();
-    return on;
+    return !legacy_env && !TlgToggle::Disabled2(TlgToggle::TextureEdgesOld);
 }
 
 // The image's bytes on the page of its start (edge 0) or its end (edge 1).
@@ -592,11 +592,11 @@ static std::pair<VAddr, u64> EdgeRange(const Image& image, u32 edge) {
     return {start, end - start};
 }
 
-// Hash of guest bytes read through the backing view (no fault); 0 when unreadable.
+// Hash of guest bytes (at most one page) read through the backing view (no fault); 0 when
+// unreadable. A stack buffer: this runs in the fault handler, where allocating is not safe.
 static u64 HashGuestBytes(VAddr address, u64 size) {
-    thread_local std::vector<u8> bytes;
-    bytes.resize(size);
-    if (!runtime_memory_read_backing(address, bytes.data(), size)) {
+    std::array<u8, PageManager::GetNextPageAddr(0)> bytes;
+    if (size > bytes.size() || !runtime_memory_read_backing(address, bytes.data(), size)) {
         return 0;
     }
     return XXH3_64bits(bytes.data(), size) | 1;
@@ -635,7 +635,12 @@ void TextureCache::CheckEdgePages(Image& image) {
     }
     image.edge_unwatched = 0;
     if (changed) {
-        edge_page_changes.fetch_add(1, std::memory_order_relaxed);
+        if (False(image.flags & ImageFlagBits::Dirty)) {
+            // Counted only when nothing else would have uploaded it again.
+            edge_page_changes.fetch_add(1, std::memory_order_relaxed);
+        }
+        // As for a write fault on the image (InvalidateMemory).
+        InvalidateAlias(image);
         image.SetFlags(ImageFlagBits::CpuDirty);
     }
 }
