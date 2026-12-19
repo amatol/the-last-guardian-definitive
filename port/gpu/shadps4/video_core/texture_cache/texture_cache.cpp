@@ -36,6 +36,8 @@ extern "C" int runtime_memory_read_backing(uintptr_t address, void* data, uint64
 namespace {
 // Image hash reads in MarkAsMaybeDirty that faulted and were recovered (written in the fault handler).
 std::atomic<u64> hash_reads_recovered{0};
+// tlg (issue 354): images found changed on a shared first or last page (CheckEdgePages).
+std::atomic<u64> edge_page_changes{0};
 } // namespace
 
 namespace VideoCore {
@@ -564,6 +566,80 @@ void TextureCache::InvalidateAlias(Image& image) {
     }
 }
 
+// tlg (issue 354, black patches): a write to other data on the first or last page of an image
+// leaves that page unwatched for the image (UntrackImageHead/Tail, or the whole image when it lies
+// on one or two pages). The image's own bytes on that page could then change without a fault and
+// were never uploaded again: a stale texture, most often in its smallest mips, which sit at its
+// end (they show at a distance or with a higher texture LOD bias). Their bytes are now remembered
+// when the page stops being watched and compared when the image is used next.
+// TLG_LEGACY_TEXTURE_EDGES=1: the old behaviour.
+static bool CheckTextureEdges() {
+    static const bool on = [] {
+        const char* env = std::getenv("TLG_LEGACY_TEXTURE_EDGES");
+        return !(env && env[0] == '1');
+    }();
+    return on;
+}
+
+// The image's bytes on the page of its start (edge 0) or its end (edge 1).
+static std::pair<VAddr, u64> EdgeRange(const Image& image, u32 edge) {
+    const VAddr begin = image.info.guest_address;
+    const VAddr end = begin + image.info.guest_size;
+    if (edge == 0) {
+        return {begin, std::min<VAddr>(PageManager::GetNextPageAddr(begin), end) - begin};
+    }
+    const VAddr start = std::max<VAddr>(PageManager::GetPageAddr(end - 1), begin);
+    return {start, end - start};
+}
+
+// Hash of guest bytes read through the backing view (no fault); 0 when unreadable.
+static u64 HashGuestBytes(VAddr address, u64 size) {
+    thread_local std::vector<u8> bytes;
+    bytes.resize(size);
+    if (!runtime_memory_read_backing(address, bytes.data(), size)) {
+        return 0;
+    }
+    return XXH3_64bits(bytes.data(), size) | 1;
+}
+
+void TextureCache::NoteEdgePage(Image& image, u32 edge) {
+    if (!CheckTextureEdges() || (image.edge_unwatched & (1u << edge))) {
+        return;
+    }
+    if (True(image.flags & ImageFlagBits::GpuModified)) {
+        // The GPU draws into it: game memory may be older than its contents, never re-read.
+        return;
+    }
+    // The page was watched until this fault, so these bytes are what the image last uploaded
+    // (or the image is dirty anyway).
+    const auto [address, size] = EdgeRange(image, edge);
+    image.edge_hash[edge] = HashGuestBytes(address, size);
+    image.edge_unwatched |= u8(1u << edge);
+}
+
+void TextureCache::CheckEdgePages(Image& image) {
+    if (image.edge_unwatched == 0) {
+        return;
+    }
+    bool changed = false;
+    if (True(image.flags & ImageFlagBits::GpuModified)) {
+        image.edge_unwatched = 0; // drawn into by the GPU since: see NoteEdgePage
+        return;
+    }
+    for (u32 edge = 0; edge < 2; ++edge) {
+        if (image.edge_unwatched & (1u << edge)) {
+            const auto [address, size] = EdgeRange(image, edge);
+            const u64 hash = HashGuestBytes(address, size);
+            changed |= hash == 0 || hash != image.edge_hash[edge];
+        }
+    }
+    image.edge_unwatched = 0;
+    if (changed) {
+        edge_page_changes.fetch_add(1, std::memory_order_relaxed);
+        image.SetFlags(ImageFlagBits::CpuDirty);
+    }
+}
+
 void TextureCache::MarkAsMaybeDirty(ImageId image_id, Image& image) {
     if (image.hash == 0) {
         // Initialize hash
@@ -658,15 +734,22 @@ void TextureCache::InvalidateMemory(VAddr addr, size_t size) {
             // We should not mark it as dirty now. If it really was modified
             // it will receive more invalidations on its other pages.
             // Remove tracking from this page only.
+            // tlg (issue 354): unless only its bytes on this page change: remembered here.
+            NoteEdgePage(image, 0);
             UntrackImageHead(image_id);
         } else if (image_begin < pages_start) {
             // This page access does not modify the image but the page should be untracked.
             // We should not mark this image as dirty now. If it really was modified
             // it will receive more invalidations on its other pages.
+            // tlg (issue 354): unless only its bytes on this page change: remembered here.
+            NoteEdgePage(image, 1);
             UntrackImageTail(image_id);
         } else {
             // Image begins and ends on this page so it can not receive any more invalidations.
             // We will check it's hash later to see if it really was modified.
+            // tlg (issue 354): that hash covers only its first 8x8 pixels; all of its bytes
+            // are compared when it is used next.
+            NoteEdgePage(image, 0);
             MarkAsMaybeDirty(image_id, image);
         }
     });
@@ -2119,6 +2202,12 @@ void TextureCache::ReportMemory() {
         std::printf("Texture cache: %llu image hash reads hit a protected page in the write-fault "
                     "handler and gave up (recovered; the image is uploaded again)\n",
                     num(recovered));
+    }
+    if (const u64 edges = edge_page_changes.exchange(0, std::memory_order_relaxed)) {
+        // Before issue 354 these kept their old contents (black patches at a distance).
+        std::printf("Texture cache: %llu images changed on a page shared with other data while "
+                    "it was unwatched; uploaded again (5 s)\n",
+                    num(edges));
     }
     std::printf("Small image sweep (5 s): %llu freed, %llu walked\n",
                 num(std::exchange(small_swept, 0)), num(std::exchange(small_sweep_walked, 0)));

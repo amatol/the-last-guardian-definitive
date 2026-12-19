@@ -190,6 +190,9 @@ public:
         std::scoped_lock lock{mutex};
         Image& image = slot_images[image_id];
         TrackImage(image_id);
+        // After the pages are watched again: a write before this point shows in the hash, a
+        // write after it faults.
+        CheckEdgePages(image);
         TouchImage(image);
         RefreshImage(image);
         SynchronizeAlias(image_id);
@@ -426,6 +429,12 @@ private:
     void UntrackImageTail(ImageId image_id);
 
     void MarkAsMaybeDirty(ImageId image_id, Image& image);
+
+    /// tlg (issue 354): remembers this image's bytes on a page that stops being watched because
+    /// of a write to other data on it (edge 0: the page of its start, 1: of its end).
+    void NoteEdgePage(Image& image, u32 edge);
+    /// Marks the image CPU-dirty when its bytes on such a page changed meanwhile.
+    void CheckEdgePages(Image& image);
 
     /// Removes the image and any views/surface metas that reference it.
     void DeleteImage(ImageId image_id);
