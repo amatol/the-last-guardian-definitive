@@ -48,6 +48,14 @@ class Ngs2ModuleTests(unittest.TestCase):
         self.assertIsNone(tlg_run.ngs2_module({'system_lib_dir': str(self.old_lib)}))
         self.assertIsNone(tlg_run.ngs2_module({'system_lib_dir': ''}))
 
+    def test_dead_stored_folder_shows_this_install(self):
+        self.put(self.install_lib)
+        saved = Path(self.tmp.name) / 'settings.json'
+        for stored, shown in ((self.old_lib, self.install_lib), (self.other_lib, self.other_lib)):
+            saved.write_text('{"system_lib_dir": "%s"}' % stored.as_posix(), encoding='utf-8')
+            with mock.patch.object(tlg_run, 'config_path', return_value=saved):
+                self.assertEqual(Path(tlg_run.load_settings()['system_lib_dir']), shown)
+
 
 if __name__ == '__main__':
     unittest.main()
