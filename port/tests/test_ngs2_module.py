@@ -48,14 +48,17 @@ class Ngs2ModuleTests(unittest.TestCase):
         self.assertIsNone(tlg_run.ngs2_module({'system_lib_dir': str(self.old_lib)}))
         self.assertIsNone(tlg_run.ngs2_module({'system_lib_dir': ''}))
 
-    def test_dead_stored_folder_shows_this_install(self):
+    def test_chosen_folder_without_the_file_falls_back(self):
+        found = self.put(self.install_lib)
+        self.assertEqual(tlg_run.ngs2_module({'system_lib_dir': str(self.other_lib)}), found)
+
+    def test_stored_folder_is_never_rewritten(self):
         self.put(self.install_lib)
         saved = Path(self.tmp.name) / 'settings.json'
-        for stored, shown in ((self.old_lib, self.install_lib), (self.other_lib, self.other_lib)):
-            saved.write_text('{"system_lib_dir": "%s"}' % stored.as_posix(), encoding='utf-8')
-            with mock.patch.object(tlg_run, 'config_path', return_value=saved):
-                self.assertEqual(Path(tlg_run.load_settings()['system_lib_dir']), shown)
-
+        saved.write_text('{"system_lib_dir": "%s"}' % self.old_lib.as_posix(), encoding='utf-8')
+        with mock.patch.object(tlg_run, 'config_path', return_value=saved):
+            tlg_run.save_settings(tlg_run.load_settings())
+            self.assertEqual(Path(tlg_run.load_settings()['system_lib_dir']), self.old_lib)
 
 if __name__ == '__main__':
     unittest.main()

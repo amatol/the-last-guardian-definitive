@@ -493,13 +493,6 @@ def load_settings():
         settings['key_map'] = parse_key_map(ini['key_map'])
     if 'menu_confirm' in ini:
         settings['menu_confirm'] = ini['menu_confirm']
-    # Issue 359: a console modules folder that no longer exists (an older install, unpacked
-    # elsewhere and deleted since) shows as this install's own folder when that one has the
-    # module, the one ngs2_module uses then; Settings no longer shows the dead path.
-    own = DEFAULT_SETTINGS['system_lib_dir']
-    stored = settings.get('system_lib_dir')
-    if stored != own and not (stored and Path(stored).is_dir()) and (Path(own) / 'libSceNgs2.sprx').is_file():
-        settings['system_lib_dir'] = own
     return settings
 
 
