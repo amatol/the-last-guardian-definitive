@@ -2592,8 +2592,11 @@ void TextureCache::CheckTextures() {
             continue;
         }
         Image& image = slot_images[item.id];
-        // Changed meanwhile (freed and reused, or marked for a new upload): not comparable.
-        if (image.image_uid != item.uid || True(image.flags & ImageFlagBits::Dirty)) {
+        // Changed meanwhile (freed and reused, marked for a new upload, drawn into by the GPU or
+        // given an alias): not comparable, and never marked from here.
+        if (image.image_uid != item.uid ||
+            True(image.flags & (ImageFlagBits::Dirty | ImageFlagBits::GpuModified |
+                                ImageFlagBits::Aliased))) {
             continue;
         }
         const ImageInfo& info = image.info;
@@ -2605,8 +2608,13 @@ void TextureCache::CheckTextures() {
         for (const auto& copy : item.copies) {
             const u32 m = copy.imageSubresource.mipLevel;
             const u64 base = info.mips_layout[m].offset;
-            const u64 row_stride = Common::DivCeil(copy.bufferRowLength, 4u) * u64{block_bytes};
-            const u64 layer_stride = row_stride * Common::DivCeil(copy.bufferImageHeight, 4u);
+            // A row length or image height of 0 means tightly packed (Vulkan).
+            const u32 row_texels =
+                copy.bufferRowLength ? copy.bufferRowLength : copy.imageExtent.width;
+            const u32 height_texels =
+                copy.bufferImageHeight ? copy.bufferImageHeight : copy.imageExtent.height;
+            const u64 row_stride = Common::DivCeil(row_texels, 4u) * u64{block_bytes};
+            const u64 layer_stride = row_stride * Common::DivCeil(height_texels, 4u);
             const u64 row_bytes = Common::DivCeil(copy.imageExtent.width, 4u) * u64{block_bytes};
             const u32 rows = Common::DivCeil(copy.imageExtent.height, 4u);
             bool mip_differs = false, mip_cache_zero = true, mip_source_zero = true;
@@ -2634,7 +2642,8 @@ void TextureCache::CheckTextures() {
         const bool black = (differ & cache_zero & ~source_zero) != 0;
         check_zero += black;
         if (printed.fetch_add(1, std::memory_order_relaxed) < 100) {
-            const u64 idle = image.lru_touched_tick == ~0ULL ? ~0ULL : gc_tick - image.lru_touched_tick;
+            const u64 idle =
+                image.lru_touched_tick == ~0ULL ? ~0ULL : gc_tick - image.lru_touched_tick;
             std::printf("Texture check: image %#llx %ux%u L%u x%u %s tile %u differs from %s in "
                         "mips %#x (all zero in the cache: %#x, in the source: %#x); last used "
                         "%llu submits ago; shared edge page unwatched %u%s\n",
