@@ -600,8 +600,18 @@ def game_version(game):
 
 
 def ngs2_module(settings):
-    path = Path(settings['system_lib_dir']) / 'libSceNgs2.sprx'
-    return path if settings.get('native_audio', True) and path.is_file() else None
+    """libSceNgs2.sprx from the console modules folder of Settings, else from this install's own
+    system_lib folder (where the README tells players to put it); None when Native audio is off
+    or neither has it. The launcher stores that folder as a full path in the per-user settings.json,
+    which outlives the install: a new version unpacked in another folder kept the old install's
+    path and played without the module (issue 359), even with the file in the new system_lib."""
+    if not settings.get('native_audio', True):
+        return None
+    for folder in dict.fromkeys(filter(None, (settings.get('system_lib_dir'), DEFAULT_SETTINGS['system_lib_dir']))):
+        path = Path(folder) / 'libSceNgs2.sprx'
+        if path.is_file():
+            return path
+    return None
 
 
 def read_ini(path):
