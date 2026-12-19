@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 #include <xxhash.h>
@@ -2214,6 +2215,15 @@ void TextureCache::ReportMemory() {
                     "it was unwatched; uploaded again (5 s)\n",
                     num(edges));
     }
+    if (check_images != 0 || check_differ != 0) {
+        // tlg (issue 354): CheckTextures.
+        std::printf("Texture check (5 s): %llu textures compared (%llu MiB), %llu differed from "
+                    "their source, %llu of those black (a mip all zero in the cache only), "
+                    "%llu uploaded again\n",
+                    num(std::exchange(check_images, 0)), num(std::exchange(check_bytes, 0) >> 20),
+                    num(std::exchange(check_differ, 0)), num(std::exchange(check_zero, 0)),
+                    num(std::exchange(check_repaired, 0)));
+    }
     std::printf("Small image sweep (5 s): %llu freed, %llu walked\n",
                 num(std::exchange(small_swept, 0)), num(std::exchange(small_sweep_walked, 0)));
     std::printf("Subresource GPU writes (5 s): %llu\n",
@@ -2318,6 +2328,7 @@ void TextureCache::RunGarbageCollector() {
     GarbageCollectSamplers();
     CleanUpAfterLoad();
     SweepSmallImages();
+    CheckTextures();
 }
 
 // tlg: setting texture_cleanup. GarbageCollectImages only runs when VRAM gets short (above 70% of
@@ -2437,6 +2448,208 @@ void TextureCache::SweepSmallImages() {
     });
     small_swept += freed;
     small_sweep_walked += walked;
+}
+
+// tlg (issue 354, black patches): a check of the texture cache against its source. For cached,
+// clean (nothing asked for a new upload), block-compressed 2D textures, the bytes an upload would
+// read now (game memory, or the buffer cache's GPU data; detiled as for an upload) are compared
+// with the image's own contents, mip by mip. A difference means the cache missed a change of the
+// texture; "all zero in the cache" means it draws black wherever that mip is sampled (at a
+// distance, or with a higher texture LOD bias). TLG_TEXTURE_CHECK=<MiB per second> checks all
+// the time, round-robin; the toggle file's second mask bit TextureCheckNow checks every texture
+// once each time it is switched on. Textures found different are uploaded again
+// (TLG_TEXTURE_CHECK_REPAIR=0: only reported). Off by default: it reads every texture back.
+static bool AllZero(const u8* data, u64 size) {
+    static constexpr u8 zeros[256]{};
+    for (u64 at = 0; at < size; at += sizeof(zeros)) {
+        if (std::memcmp(data + at, zeros, std::min<u64>(sizeof(zeros), size - at)) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void TextureCache::CheckTextures() {
+    static const u64 rate_mib = [] {
+        const char* env = std::getenv("TLG_TEXTURE_CHECK");
+        return env ? std::strtoull(env, nullptr, 10) : 0ull;
+    }();
+    static const bool repair = [] {
+        const char* env = std::getenv("TLG_TEXTURE_CHECK_REPAIR");
+        return !(env && env[0] == '0');
+    }();
+    const bool bit = TlgToggle::Disabled2(TlgToggle::TextureCheckNow);
+    if (bit && !check_bit_seen) {
+        check_full_left = std::max<u32>(slot_images.capacity(), 1);
+        std::printf("Texture check: every cached texture once (toggle file)\n");
+    }
+    check_bit_seen = bit;
+    if (rate_mib == 0 && check_full_left == 0) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now - check_time < std::chrono::milliseconds(250)) {
+        return;
+    }
+    const double seconds =
+        check_time == std::chrono::steady_clock::time_point{}
+            ? 0.25
+            : std::min(1.0, std::chrono::duration<double>(now - check_time).count());
+    check_time = now;
+    const u64 budget = check_full_left ? 128_MB : u64(double(rate_mib) * double(1_MB) * seconds);
+
+    struct Item {
+        ImageId id;
+        u64 uid;
+        bool from_gpu;
+        Vulkan::StagingBufferRef download;
+        boost::container::small_vector<vk::BufferImageCopy, 14> copies;
+    };
+    std::vector<Item> items;
+    std::unique_lock lock{mutex};
+    const u32 capacity = slot_images.capacity();
+    u64 bytes = 0;
+    for (u32 walked = 0; walked < capacity && bytes < budget; ++walked) {
+        if (check_cursor >= capacity) {
+            check_cursor = 0;
+        }
+        const ImageId id{check_cursor++};
+        if (check_full_left != 0) {
+            --check_full_left;
+        }
+        if (!slot_images.is_allocated(id)) {
+            continue;
+        }
+        Image& image = slot_images[id];
+        const ImageInfo& info = image.info;
+        if (False(image.flags & ImageFlagBits::Registered) ||
+            True(image.flags & (ImageFlagBits::Dirty | ImageFlagBits::GpuModified |
+                                ImageFlagBits::Aliased)) ||
+            !info.props.is_block || info.props.is_volume || info.num_samples != 1 ||
+            info.guest_size == 0 || info.guest_size > 64_MB || info.num_bits < 8) {
+            continue;
+        }
+        Item item{.id = id, .uid = image.image_uid};
+        for (u32 m = 0; m < info.resources.levels; ++m) {
+            const auto& mip = info.mips_layout[m];
+            const u32 width = std::max(info.size.width >> m, 1u);
+            const u32 height = std::max(info.size.height >> m, 1u);
+            item.copies.push_back({
+                .bufferOffset = info.guest_size + mip.offset,
+                .bufferRowLength = mip.pitch,
+                .bufferImageHeight = mip.height,
+                .imageSubresource{
+                    .aspectMask = image.aspect_mask & ~vk::ImageAspectFlagBits::eStencil,
+                    .mipLevel = m,
+                    .baseArrayLayer = 0,
+                    .layerCount = info.resources.layers,
+                },
+                .imageOffset = {0, 0, 0},
+                .imageExtent = {mip.pitch ? std::min(mip.pitch, width) : width,
+                                mip.height ? std::min(mip.height, height) : height, 1},
+            });
+        }
+        scheduler.EndRendering();
+        // The same source an upload would take now (RefreshImage).
+        item.from_gpu = buffer_cache.IsRegionGpuModified(info.guest_address, info.guest_size);
+        const auto [in_buffer, in_offset] =
+            buffer_cache.ObtainBufferForImage(info.guest_address, info.guest_size);
+        const auto [linear, linear_offset] = tile_manager.DetileImage(in_buffer, in_offset, info);
+        item.download =
+            runtime.GetStagingPool().Request(info.guest_size * 2, MemoryType::HostCached, 16);
+        if (runtime.IsBufferAccessed(linear, linear_offset, info.guest_size)) {
+            runtime.FlushBarriers();
+        }
+        scheduler.Record([source = linear->Handle(), target = item.download.buffer->Handle(),
+                          region = vk::BufferCopy{linear_offset, item.download.offset,
+                                                  info.guest_size}](vk::CommandBuffer cmdbuf) {
+            cmdbuf.copyBuffer(source, target, region);
+        });
+        runtime.AccessBuffer(linear, linear_offset, info.guest_size,
+                             vk::PipelineStageFlagBits2::eCopy, vk::AccessFlagBits2::eTransferRead);
+        runtime.AccessBuffer(item.download.buffer, item.download.offset, info.guest_size,
+                             vk::PipelineStageFlagBits2::eCopy,
+                             vk::AccessFlagBits2::eTransferWrite);
+        for (auto& copy : item.copies) {
+            copy.bufferOffset += item.download.offset;
+        }
+        runtime.DownloadImage(&image, item.download.buffer, item.copies);
+        bytes += info.guest_size;
+        items.push_back(std::move(item));
+    }
+    if (items.empty()) {
+        return;
+    }
+    // Not under the cache lock: the copies of game memory the submission waits for may fault
+    // into handlers that take it.
+    lock.unlock();
+    scheduler.Finish();
+    lock.lock();
+
+    static std::atomic<u32> printed{0};
+    for (auto& item : items) {
+        if (!slot_images.is_allocated(item.id)) {
+            continue;
+        }
+        Image& image = slot_images[item.id];
+        // Changed meanwhile (freed and reused, or marked for a new upload): not comparable.
+        if (image.image_uid != item.uid || True(image.flags & ImageFlagBits::Dirty)) {
+            continue;
+        }
+        const ImageInfo& info = image.info;
+        item.download.Invalidate();
+        const u8* source = item.download.mapped;
+        const u8* cached = item.download.mapped + info.guest_size;
+        const u32 block_bytes = info.num_bits / 8;
+        u32 differ = 0, cache_zero = 0, source_zero = 0;
+        for (const auto& copy : item.copies) {
+            const u32 m = copy.imageSubresource.mipLevel;
+            const u64 base = info.mips_layout[m].offset;
+            const u64 row_stride = Common::DivCeil(copy.bufferRowLength, 4u) * u64{block_bytes};
+            const u64 layer_stride = row_stride * Common::DivCeil(copy.bufferImageHeight, 4u);
+            const u64 row_bytes = Common::DivCeil(copy.imageExtent.width, 4u) * u64{block_bytes};
+            const u32 rows = Common::DivCeil(copy.imageExtent.height, 4u);
+            bool mip_differs = false, mip_cache_zero = true, mip_source_zero = true;
+            for (u32 layer = 0; layer < copy.imageSubresource.layerCount; ++layer) {
+                for (u32 row = 0; row < rows; ++row) {
+                    const u64 at = base + layer * layer_stride + row * row_stride;
+                    if (at + row_bytes > info.guest_size) {
+                        break;
+                    }
+                    mip_differs |= std::memcmp(source + at, cached + at, row_bytes) != 0;
+                    mip_cache_zero = mip_cache_zero && AllZero(cached + at, row_bytes);
+                    mip_source_zero = mip_source_zero && AllZero(source + at, row_bytes);
+                }
+            }
+            differ |= u32(mip_differs) << m;
+            cache_zero |= u32(mip_cache_zero) << m;
+            source_zero |= u32(mip_source_zero) << m;
+        }
+        ++check_images;
+        check_bytes += info.guest_size;
+        if (differ == 0) {
+            continue;
+        }
+        ++check_differ;
+        const bool black = (differ & cache_zero & ~source_zero) != 0;
+        check_zero += black;
+        if (printed.fetch_add(1, std::memory_order_relaxed) < 100) {
+            const u64 idle = image.lru_touched_tick == ~0ULL ? ~0ULL : gc_tick - image.lru_touched_tick;
+            std::printf("Texture check: image %#llx %ux%u L%u x%u %s tile %u differs from %s in "
+                        "mips %#x (all zero in the cache: %#x, in the source: %#x); last used "
+                        "%llu submits ago; shared edge page unwatched %u%s\n",
+                        static_cast<unsigned long long>(info.guest_address), info.size.width,
+                        info.size.height, info.resources.levels, info.resources.layers,
+                        vk::to_string(info.pixel_format).c_str(), u32(info.tile_mode),
+                        item.from_gpu ? "GPU data" : "game memory", differ, cache_zero,
+                        source_zero, static_cast<unsigned long long>(idle),
+                        u32(image.edge_unwatched), repair ? "; uploaded again" : "");
+        }
+        if (repair) {
+            image.SetFlags(item.from_gpu ? ImageFlagBits::GpuDirty : ImageFlagBits::CpuDirty);
+            ++check_repaired;
+        }
+    }
 }
 
 void TextureCache::TouchImage(const Image& image) {

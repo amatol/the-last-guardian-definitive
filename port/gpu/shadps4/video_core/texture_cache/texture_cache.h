@@ -458,6 +458,10 @@ private:
     /// tlg (#38): frees tiny images (<= TLG_GC_SMALL_BYTES) unused for TLG_GC_SMALL_AGE_MS.
     void SweepSmallImages();
 
+    /// tlg (issue 354): TLG_TEXTURE_CHECK / toggle bit TextureCheckNow. Compares cached textures
+    /// with what an upload from game memory (or GPU data) would give now; see texture_cache.cpp.
+    void CheckTextures();
+
 private:
     const Vulkan::Instance& instance;
     Vulkan::Scheduler& scheduler;
@@ -507,6 +511,12 @@ private:
     u64 GcCutoffTick(std::chrono::steady_clock::time_point now, u32 age_ms) const;
     u64 gc_floor_skips = 0;
     std::chrono::steady_clock::time_point small_sweep_time{};
+    // tlg (issue 354): texture check state (CheckTextures).
+    std::chrono::steady_clock::time_point check_time{};
+    u32 check_cursor = 0;
+    u32 check_full_left = 0;
+    bool check_bit_seen = false;
+    u64 check_images = 0, check_bytes = 0, check_differ = 0, check_zero = 0, check_repaired = 0;
     u64 small_swept = 0, small_sweep_walked = 0;
     /// tlg (#89, random wrong-colour blocks): what RefreshImage re-uploads and where the bytes
     /// come from, printed by ReportMemory every 5 s. Big = 1 MiB and more (light probe arrays,

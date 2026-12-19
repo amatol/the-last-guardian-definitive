@@ -103,6 +103,9 @@ enum : std::uint64_t {
     /// longer compared after that page was left unwatched (the old behaviour; env
     /// TLG_LEGACY_TEXTURE_EDGES=1 does the same from the start).
     TextureEdgesOld = 16384,
+    /// Issue 354: not an optimization; switching it on compares every cached texture once with
+    /// what an upload from game memory or GPU data would give now (TLG_TEXTURE_CHECK).
+    TextureCheckNow = 32768,
 };
 inline bool Disabled2(std::uint64_t bit) {
     return (__atomic_load_n(&runtime_disabled_optimizations2, __ATOMIC_RELAXED) & bit) != 0;
