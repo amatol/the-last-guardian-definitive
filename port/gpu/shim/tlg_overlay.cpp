@@ -678,6 +678,49 @@ void FloatSliderRow(const char* label, std::atomic<float>& value, const TlgGraph
     ImGui::PopID();
 }
 
+// Display > Resolution (issue 368): the output size for the next start, so a start without the
+// launcher's window (Steam Deck, RecompLauncher's direct start) can change it too. The launcher's
+// resolution patch sets the size at start, under both engines; the pick waits in tlg.ini until the
+// launcher takes it (TlgSettings::ResolutionPending, tlg_run.load_settings).
+void ResolutionRow() {
+    namespace G = TlgGraphics;
+    auto& s = TlgSettings::Get();
+    static const std::vector<std::string> labels = [] {
+        std::vector<std::string> out;
+        for (const std::string_view size : G::OutputSizes) {
+            int w = 0, h = 0;
+            std::sscanf(std::string(size).c_str(), "%dx%d", &w, &h);
+            const float ratio = float(w) / float(h);
+            out.push_back(std::to_string(w) + " x " + std::to_string(h) +
+                          (ratio > 3.4f ? " (32:9)" : ratio > 2.2f ? " (21:9)" : ratio > 1.7f ? " (16:9)" : " (16:10)"));
+        }
+        return out;
+    }();
+    const int count = int(G::OutputSizes.size());
+    const int running = s.startup_resolution;
+    const int shown = s.resolution >= 0 ? s.resolution.load() : running;
+    int ow = 0, oh = 0;
+    TlgSettings::OutputSize(ow, oh);
+    const std::string now = std::to_string(ow) + " x " + std::to_string(oh);
+    Row(TR("Resolution (requires restart)"));
+    if (!ImGui::BeginCombo("##value", shown >= 0 ? labels[shown].c_str() : now.c_str())) {
+        if (const int i = StepPick(StepDir(), shown, count); i >= 0) Store(s.resolution, i, true);
+    } else {
+        for (int i = 0; i < count; ++i) {
+            if (ImGui::Selectable(labels[i].c_str(), i == shown) && i != shown) Store(s.resolution, i, true);
+        }
+        ImGui::EndCombo();
+    }
+    static std::string help;
+    help = TR("The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.");
+    help += std::string(" ") + TR("Now:") + " " + now + ".";
+    if (const char* forced = std::getenv("TLG_RESOLUTION"); forced && forced[0]) {
+        help += std::string(" ") + TR("TLG_RESOLUTION is set outside the game and wins at the next start:") + " " + forced + ".";
+    }
+    Help(help.c_str(), {labels[1], labels[1]});
+    ImGui::PopID();
+}
+
 const char* UpscalerLabel(int upscaler) {
     switch (upscaler) {
     case TlgSettings::UpscalerFsr3: return "FSR 3.1";
@@ -865,6 +908,7 @@ void ImageTab() {
         static const char* const modes[] = {TR("Windowed"), TR("Borderless window"), TR("Fullscreen")};
         ChoiceRow(TR("Display mode"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
                   nullptr, G::DisplayModeCount, TR("Windowed, borderless window or exclusive fullscreen."), d.display_mode);
+        ResolutionRow();
         CheckRow("VSync", s.vsync, TR("Waits for the monitor: no tearing, a little more input delay."), d.vsync);
         CheckRow("HDR", s.hdr,
                  TR("The game's own HDR10 output, used when HDR is on in Windows display settings. Applies after a restart."), d.hdr);
@@ -2226,7 +2270,7 @@ void FunTab() {
 
 int RestartChanges() {
     const auto& s = TlgSettings::Get();
-    return (s.render_resolution != s.startup_render_resolution) + (s.engine_fps != s.startup_engine_fps) +
+    return TlgSettings::ResolutionPending() + (s.engine_fps != s.startup_engine_fps) +
            (s.deferred_readback != s.startup_deferred_readback) + (s.stale_readback != s.startup_stale_readback) +
            (s.hdr != s.startup_hdr) + (s.preset != s.startup_preset);
 }
