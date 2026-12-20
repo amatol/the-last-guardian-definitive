@@ -56,6 +56,26 @@ using LoadFn = int(__attribute__((sysv_abi))*)(void*, void*, const char*, uint64
                                                 const char*);
 LoadFn original;
 
+// Issue 365: the shadow settings (shadow distance, lite shadows) reach the game's shadow split
+// distances at the moment the game writes them. Its two area functions (SetGI.SetEnv and
+// SetGI.SetLight in missionGI.lua; area volumes, cutscene cuts and events all go through them) are
+// the only writers while playing; GameEdits wraps both to call _TLGCS, which the settings chunk
+// defines. Before, the setting came back only with the next settings tick (every 15 frames): for
+// that time the game's full distances were drawn, and shadows jumped out and back in.
+// TLG_LEGACY_SHADOW_TICK=1 keeps the old way (only the tick).
+bool LegacyShadowTick() {
+    static const bool legacy = [] {
+        const char* env = std::getenv("TLG_LEGACY_SHADOW_TICK");
+        return env != nullptr && env[0] == '1';
+    }();
+    return legacy;
+}
+
+constexpr std::string_view ShadowWriteWrap = R"(
+do local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then
+SetGI[n]=function(...) o(...) if _TLGCS then pcall(_TLGCS) end end end end W('SetEnv') W('SetLight') end
+)";
+
 constexpr std::string_view Bootstrap = R"(
 do local n,ls,run=0,loadstring or load RegisterTick(function() n=n+1 if n>=15 then n=0
 local f,e=ls(run and '--TLGSET' or '--TLGSET new') local ok=true
@@ -1216,14 +1236,15 @@ std::string SetChunk() {
                   "Scale(pp,'sharp','sharpenScale',%d)\n"
                   "Scale(pp,'fogd','fogParam',%d,XY)\n"
                   "Scale(pp,'lvca','lightVolumeChromaticAberration',%d,X)\n"
-                  "Scale(cs,'shd','splitDistances',%d,ALL,nil,%s)\n"
+                  "local function Shd() Scale(FindObject('_default_env_cs'),'shd','splitDistances',%d,ALL,nil,%s) end Shd() _TLGCS=%s\n"
                   "Feathers(%d) Fur(%d) Fov(%d) Grass(%s) BoyWind(%d) TreeWind(%d)\n",
                   s.bloom.load(), s.bloom.load(), s.ssao.load(), s.ssao.load(), s.ssr.load(),
                   s.ssr.load(), s.motion_blur.load(), s.motion_blur.load(),
                   s.vignette.load() * 0.01, std::min(s.game_sharpen.load(), 100),
                   s.fog_distance.load(), s.haze_fringe.load(),
                   std::clamp(s.shadow_distance.load(), 10, 100),
-                  s.shadow_lite.load() ? "{-1}" : "nil", s.trico_feathers.load(),
+                  s.shadow_lite.load() ? "{-1}" : "nil", LegacyShadowTick() ? "nil" : "Shd",
+                  s.trico_feathers.load(),
                   std::clamp(s.trico_fur.load(), 0, 500), s.fov.load(),
                   s.grass_smooth.load() ? "true" : "false", s.boy_wind.load(), s.tree_wind.load());
     code += line;
@@ -1375,6 +1396,14 @@ bool CutHints(std::string& patched, std::string_view name) {
 
 bool GameEdits(std::string& patched, std::string_view name) {
     const auto& s = TlgSettings::Get();
+    if (name == "data_trico/game/scripts/stages/common/lights/missionGI.lua") {
+        if (LegacyShadowTick()) {
+            std::printf("Lua: shadow settings at the tick only (TLG_LEGACY_SHADOW_TICK=1)\n");
+            return false;
+        }
+        patched += ShadowWriteWrap; // issue 365, see LegacyShadowTick
+        return true;
+    }
     if (s.level_select && name == "data_trico/game/scripts/startup.lua") {
         patched += QaMenu;
         return true;
