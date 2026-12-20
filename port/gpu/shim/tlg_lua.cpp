@@ -71,9 +71,14 @@ bool LegacyShadowTick() {
     return legacy;
 }
 
+// The game's return values are passed on; an error of the setting is logged once, like the tick's.
 constexpr std::string_view ShadowWriteWrap = R"(
-do local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then
-SetGI[n]=function(...) o(...) if _TLGCS then pcall(_TLGCS) end end end end W('SetEnv') W('SetLight') end
+do local ls,u=loadstring or load,unpack or table.unpack
+local function A() if not _TLGCS then return end local ok,e=pcall(_TLGCS)
+if not ok and e~=_TLGERR then _TLGERR=e local g=ls('--TLGLOG error: '..tostring(e)) if g then g() end end end
+local function P(...) return {n=select('#',...),...} end
+local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then
+SetGI[n]=function(...) local r=P(o(...)) A() return u(r,1,r.n) end end end W('SetEnv') W('SetLight') end
 )";
 
 constexpr std::string_view Bootstrap = R"(
