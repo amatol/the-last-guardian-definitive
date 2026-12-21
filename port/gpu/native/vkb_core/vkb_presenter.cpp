@@ -723,8 +723,13 @@ bool Presenter::PresentImage(Frame* frame, vk::Image source, bool real, bool is_
     present_scheduler.Flush(info);
     {
         std::scoped_lock submit_lock{Scheduler::submit_mutex};
+        const u64 call_from = Core::FrameTimeline::capture_active.load(std::memory_order_relaxed) ? Core::FrameTimeline::Now() : 0;
         if (!swapchain.Present(present_id) && window.GetWidth() != 0 && window.GetHeight() != 0) {
             swapchain.Recreate(window.GetWidth(), window.GetHeight());
+        }
+        if (call_from != 0) { // issue 371: how long the present call holds the queue lock the frame stream also needs (timeline capture only)
+            const u64 now = Core::FrameTimeline::Now();
+            Core::FrameTimeline::Record(Core::FrameTimeline::StageSpan, (static_cast<u64>(Core::FrameTimeline::StagePresentCall) << 56) | (now - call_from), now, 0);
         }
     }
     Reflex::PresentEnd(present_id);
