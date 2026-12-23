@@ -4,7 +4,9 @@ GAME_RECOMMENDED) and in the in-game menu (gpu/shim/tlg_settings.cpp GraphicsTex
 with the defaults in tlg_settings.h as Recommended). These tests read the C++ sources and fail
 when the two drift apart: a look setting missing from one side, or a Stock or default value that
 differs."""
+import importlib
 import math
+import os
 import re
 import sys
 import unittest
@@ -100,12 +102,36 @@ class DeckPreset(unittest.TestCase):
 
 
 class LowendPreset(unittest.TestCase):
+    def cpp_lines(self, lowend_1024):
+        """The in-game Low-end PC lines on top of Stock, as tlg_settings.cpp ReadPresets builds them."""
+        start = CPP.index('{"Low-end PC", Normalized(')
+        text = CPP[start:start + 300]
+        extra = re.search(r'StockLines\) \+ "([^"]*)"', text).group(1)
+        # issue 373: the 1024 shadow maps, left out with TLG_LEGACY_LOWEND_SHADOW=1
+        shadow = re.search(r'lowend_1024 \? "([^"]*)" : ""', text).group(1)
+        extra += shadow if lowend_1024 else ''
+        return dict(line.split('=', 1) for line in extra.split('\\n') if '=' in line)
+
     def test_same_on_both_sides(self):
         """In-game Low-end PC = Stock lines + its extra lines; the launcher's = GAME_STOCK + the same."""
-        start = CPP.index('{"Low-end PC", Normalized(')
-        extra = re.search(r'StockLines\) \+ "([^"]*)"', CPP[start:start + 200]).group(1)
-        lines = dict(line.split('=', 1) for line in extra.split('\\n') if '=' in line)
-        self.assertEqual(preset_share.GAME_LOWEND, {**preset_share.GAME_STOCK, **lines})
+        self.assertEqual(preset_share.GAME_LOWEND, {**preset_share.GAME_STOCK, **self.cpp_lines(preset_share.LOWEND_SHADOW_1024)})
+        self.assertEqual(preset_share.GAME_LOWEND['shadow_scale'], '0' if preset_share.LOWEND_SHADOW_1024 else '1')
+
+    def test_legacy_switch_keeps_the_game_shadow_size(self):
+        """TLG_LEGACY_LOWEND_SHADOW=1 (issue 373): both sides leave the 1024 shadow maps out."""
+        saved = os.environ.get('TLG_LEGACY_LOWEND_SHADOW')
+        os.environ['TLG_LEGACY_LOWEND_SHADOW'] = '1'
+        try:
+            legacy = importlib.reload(preset_share)
+            self.assertFalse(legacy.LOWEND_SHADOW_1024)
+            self.assertEqual(legacy.GAME_LOWEND['shadow_scale'], '1')
+            self.assertEqual(legacy.GAME_LOWEND, {**legacy.GAME_STOCK, **self.cpp_lines(False)})
+        finally:
+            if saved is None:
+                os.environ.pop('TLG_LEGACY_LOWEND_SHADOW', None)
+            else:
+                os.environ['TLG_LEGACY_LOWEND_SHADOW'] = saved
+            importlib.reload(preset_share)
 
 
 if __name__ == '__main__':

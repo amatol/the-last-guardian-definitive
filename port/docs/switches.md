@@ -242,6 +242,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
 | `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the column cap Lua then loads instead). |
 | `TLG_SHADOW_SCALE` | 0, 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value; 0 = 1024 (half, new engine only; the Classic renderer keeps 2048). |
+| `TLG_LEGACY_LOWEND_SHADOW` | `1` = old; unset/other = new (default new) | test | The Low-end PC preset (and the Steam Deck entry built on it) sets Shadow resolution 1024 (`shadow_scale=0`, issue 373); `1` keeps the game's 2048 in that preset (launcher and in-game menu alike). |
 
 ## GPU memory: buffers, textures, readbacks
 

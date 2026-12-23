@@ -572,7 +572,7 @@ TEXT = {
     'graphics_preset': 'Graphics preset',
     'graphics_preset_hint': ('All look settings and the texture pack at once. Stock is the game as shipped; '
                              'save your own here or in the in-game menu (Insert, Image tab). Older or '
-                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance and Lite shadows; keeps your '
+                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps; keeps your '
                              'resolution and FPS). Steam Deck: pick Steam Deck (experimental), Low-end PC '
                              'plus 1280x800, 30 FPS, no upscaling and frame generation off: tell us how it runs.'),
     'preset_save': 'Save as preset',

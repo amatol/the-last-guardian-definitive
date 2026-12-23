@@ -19,6 +19,7 @@ apply_targets), so an imported file behaves like a full preset.
 """
 import json
 import math
+import os
 import time
 from collections import namedtuple
 from pathlib import Path
@@ -58,13 +59,19 @@ GAME_STOCK = {**GAME_RECOMMENDED, 'dlaa': '0', 'sharpen': '0', 'lod_bias': '0', 
 # distance, +3-10% FPS on a 4-core stand-in, hardly visible (user's live A/B 2026-11-16), and Lite
 # shadows (closest shadow layer left out, +6% in one stand-in run, look approved 2026-11-16). Built in
 # on both sides (tlg_settings.cpp ReadPresets); it keeps the player's resolution and frame rate.
+# Issue 373: also shadow maps at 1024 (shadow_scale 0, half the game's 2048; the new engine only, the
+# Classic renderer keeps 2048): +3 to 11% FPS on a weak AMD laptop chip, the most at low render sizes.
+# TLG_LEGACY_LOWEND_SHADOW=1 keeps the game's 2048 in this preset (the old Low-end PC), read the same
+# way by the in-game menu (tlg_settings.cpp ReadPresets).
 LOWEND_NAME = 'Low-end PC'
-GAME_LOWEND = {**GAME_STOCK, 'shadow_distance': '50', 'shadow_lite': '1'}
+LOWEND_SHADOW_1024 = os.environ.get('TLG_LEGACY_LOWEND_SHADOW', '') != '1'
+GAME_LOWEND = {**GAME_STOCK, 'shadow_distance': '50', 'shadow_lite': '1',
+               **({'shadow_scale': '0'} if LOWEND_SHADOW_1024 else {})}
 # Steam Deck (experimental): a launcher-only entry in the preset list (the in-game menu cannot
 # change the resolution). The Low-end PC look plus the machine settings for the Deck's own
 # screen, so it always ends in one known state.
 # Native 1280x800 at the game's own 30 FPS, no upscaler (they cost more than they give on that
-# chip), frame generation off (too low a base frame rate), shadows at the game's own size (2x
+# chip), frame generation off (too low a base frame rate), shadows at 1024 from Low-end PC (2x
 # and 4x halve the frame rate there) and no texture pack.
 DECK_SETTINGS = {'resolution': '1280x800', 'frame_rate': '30'}
 DECK_INI = {**GAME_LOWEND, 'upscaler': 'off', 'aa_row': '1', 'preset': '0', 'dlaa': '0',
