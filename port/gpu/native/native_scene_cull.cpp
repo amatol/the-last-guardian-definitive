@@ -630,6 +630,8 @@ std::atomic<u64> shadow_size_writes{0};
 /// the cascades' texel snapping below (e + 0x114; a change drops the cached cascades), the shadow pass viewport and the 1 / size constants (render device
 /// + 0x4118). The value the game left is the base: one that differs from our last write is the game's (a reload). The Classic renderer keeps the game's
 /// value: it enlarges the 2048 depth images itself (vk_scene_resolution.cpp SetShadowScale). Live: the in-game menu's change applies on the next setup.
+/// shadow_scale 0 (issue 373, "1024"): half the game's value, for weak graphics chips. The shadow passes cost the same at every render size (2048 maps:
+/// 7 to 17 ms a frame on the test box), so at a low render size they are about half of the drawing; at 1024 their fill work drops to a quarter.
 u32 ShadowMapSize() {
     const u64 field = R<u64>(R<u64>(R<u64>(Global(App)) + 0x48) + 0x130) + 0x44;
     const u32 now = R<u32>(field);
@@ -639,9 +641,9 @@ u32 ShadowMapSize() {
     if (now != shadow_written.load(std::memory_order_relaxed) || shadow_base.load(std::memory_order_relaxed) == 0) {
         shadow_base.store(now, std::memory_order_relaxed);
     }
-    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 1, 4));
+    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 0, 4));
     const u32 base = shadow_base.load(std::memory_order_relaxed);
-    const u32 want = base >= 64 && base <= 4096 ? base * (scale >= 4 ? 4 : scale >= 2 ? 2 : 1) : base;
+    const u32 want = base >= 64 && base <= 4096 ? (scale == 0 ? (base >= 128 ? base / 2 : base) : base * (scale >= 4 ? 4 : scale >= 2 ? 2 : 1)) : base;
     if (want != now) {
         W<u32>(field, want);
         shadow_size_writes.fetch_add(1, std::memory_order_relaxed);

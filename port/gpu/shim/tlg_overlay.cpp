@@ -1128,9 +1128,17 @@ void ImageTab() {
     if (BeginRows("##enhancements")) {
         static const char* const shadow_labels[] = {TR("Game (2048)"), "4096", "8192"};
         static const int shadow_values[] = {1, 2, 4};
-        // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize)
-        ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
-                  TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize); the new engine also has
+        // 1024 (shadow_scale 0, issue 373: the game's size halved for weak graphics chips; the Classic renderer keeps the game's 2048 for it)
+        static const char* const shadow_labels_new[] = {"1024", TR("Game (2048)"), "4096", "8192"};
+        static const int shadow_values_new[] = {0, 1, 2, 4};
+        if (BackendRuns()) {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels_new, shadow_values_new, 4,
+                      TR("Draws the shadow maps at half, 2x or 4x the game's 2048x2048 (default: Game). 1024 is for weak graphics chips such as the Steam Deck: about 3 to 10% more FPS (the most at low render sizes), softer shadows, and small shadows (grass, hands) fade. 4096 and 8192 give much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game or lower: running out causes stutter and crashes."), d.shadow_scale, 1);
+        } else {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
+                      TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        }
         SliderRow(TR("Field of view"), s.fov, 50, 110, "%d°",
                   TR("Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu)."), d.fov, 70);
         ImGui::EndTable();

@@ -241,7 +241,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_ANISO` | 0, 2, 4, 8 or 16 (0 = the game's own filter) | player | Overrides tlg.ini `aniso`: texture anisotropy. |
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
 | `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the column cap Lua then loads instead). |
-| `TLG_SHADOW_SCALE` | 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value. |
+| `TLG_SHADOW_SCALE` | 0, 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value; 0 = 1024 (half, new engine only; the Classic renderer keeps 2048). |
 
 ## GPU memory: buffers, textures, readbacks
 
