@@ -327,7 +327,7 @@ class GuideListTests(unittest.TestCase):
             os.environ.pop('TLG_VKB', None)  # backend_on() reads it first
             self.assertTrue(tlg_run.hint_edge({'renderer': 'vulkan'}))
             self.assertFalse(tlg_run.hint_edge({'renderer': 'default'}))
-            self.assertFalse(tlg_run.hint_edge({}))
+            self.assertTrue(tlg_run.hint_edge({}))   # no choice stored: the Arico Engine, the default (owner 2026-12-25)
             os.environ['TLG_VKB_UI_HINT_EDGE'] = '0'
             self.assertFalse(tlg_run.hint_edge({'renderer': 'vulkan'}))
 

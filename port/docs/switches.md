@@ -245,6 +245,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_ANISO` | 0, 2, 4, 8 or 16 (0 = the game's own filter) | player | Overrides tlg.ini `aniso`: texture anisotropy. |
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
 | `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the beam slide-turn wait of the settings tick still runs). |
+| `TLG_LEGACY_GATHER_UNMARK` | value starting with `1` = on (default off) | debug | Black wall patches (live issue 118, work issue 354): the old rule, where a hot or gathered readback run cleared the GPU mark of its whole run, also of pages a deferred readback still had to write back (normal renderer only; buffer_cache.cpp). |
 | `TLG_LEGACY_COLUMN_CAP` | value starting with `1` = on (default off) | debug | Beam slide turns (issue #120, work issue 361): the old s14-only 30 FPS cap (only while the Lua frame-rate rules are off) instead of the wait at Trico's turn planner on every beam at every frame rate. |
 | `TLG_SHADOW_SCALE` | 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value. |
 
@@ -706,7 +707,7 @@ Vulkan renderer, upscalers, presentation and GPU tools.
 | `TLG_UI_TRACE` | value starting with `1` = on from the start (default off) | debug | Traces what the chosen UI pixel shaders read from game memory. It can also be started in-game with /uitrace. It writes uitrace.json. |
 | `TLG_UI_TRACE_PS` | comma list of hex pixel shader hashes (default `bb4d66bf`) | debug | Picks which pixel shaders the UI trace follows. |
 | `TLG_VIEW_TABLE` | `0` = off, `1` = shadow, `2` = on (default 2) | debug | Finds read-only image bindings by the engine's view id. With 0, each binding is found by its texture descriptor (the old path). |
-| `TLG_VKB` | `1` = on, `0` = off (default off; the launcher sets it when the renderer is vulkan) | player | Turns on the Arico Engine (experimental). A value set outside the launcher wins. With it on, frames in flight default to 1. |
+| `TLG_VKB` | `1` = on, `0` = off (default off; the launcher sets it when the renderer is vulkan) | player | Turns on the Arico Engine. A value set outside the launcher wins. With it on, frames in flight default to 1. |
 | `TLG_SHADOW_RATE` | `a,b,c,d` redraw rates per sun shadow layer, nearest first (unset = 1,2,3,3 when shadow timing is on) | test | Arico Engine only: sets other shadow timing rates and turns shadow timing on by itself; 1 = every frame. |
 | `TLG_VKB_AA` | `fsr3` (or `1`), `fsr4`, `dlaa`, `taa`, `xess`, `auto`, `off` (or `0`) (default off; the launcher sets it) | player | Anti-aliasing at start. `auto` = DLAA if DLSS is installed, else FSR 4 on RDNA 4, else FSR 3.1. A choice that cannot run hands over to another one. |
 | `TLG_VKB_AA_CENSUS` | value starting with `1` = on (default off) | debug | Counts draws per depth target (writes and tests) for the anti-aliasing work. |
@@ -944,6 +945,7 @@ Read by the launcher, build.sh and the packaging and test scripts, not by the ga
 | `TLG_TAIL_CLIMB_FIX` | 1/true/yes/on, any case (default off in code; launcher sets 1) | player | Applies the tail_climb_fix eboot patches (DeformableBridge SolveMove, PR #171) against stutter and sliding on Trico's tail. Debug > Flags, ticked. |
 | `TLG_TEST_NO_GPU` | any non-empty value (default unset) | build | `build.sh --test` skips CMake tests that need a GPU (ctest -LE gpu), for CI. |
 | `TLG_TEXPACK_KIT_URL` | URL or local folder (default github.com/tabnul/ps4-texturepack-generator/releases/download/kit-v1) | test | Where the texture-pack builder downloads its kit from. |
+| `TLG_LAUNCHER_NOTICE` | `0` = off (default on) | debug | The launcher's one-time message that the Arico Engine is now the default renderer (owner 2026-12-25; settings.json `arico_notice_shown`). `0`: never shown (the tests set it: a message box waits for a click). |
 | `TLG_LAUNCHER_XIM` | 1 / 0; unset = automatic | player | The Tk launcher's X input method (XIM): on to type with an input-method engine (Chinese, Japanese, Korean) in its fields, off for a fast start. Automatic: on only when the desktop has such an engine set up (GNOME input sources, ibus preload engines, fcitx profile; not known: off on Wayland, on on X11). With ibus behind XWayland, XIM held the window back for about a minute (launcher/input_method.py). |
 | `TLG_USER_DIR` | path (default: pointer file, else <port>/user) | player | Data folder for saves, tlg.ini, mods and caches; wins over the pointer file; tests set it. |
 | `TLG_VULKANINFO` | program (default `vulkaninfo`) | debug | vulkaninfo program used for VRAM heaps, the report page and --vulkan-info. |

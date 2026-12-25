@@ -224,9 +224,13 @@ TEXT = {
     'gpu': 'Graphics card',
     'renderer': 'Renderer',
     'renderer_default': 'Default',
-    'renderer_vulkan': 'Arico Engine (experimental)',
+    'renderer_vulkan': 'Arico Engine (new)',
+    'arico_notice_title': 'Arico Engine',
+    'arico_notice': ('The game now starts with the Arico Engine, a new renderer. Your other settings stay as they were.\n\n'
+                     'If something looks wrong or runs badly, you can switch back at any time: {video} page, '
+                     '{renderer}: {default}. Please report the problem with the log, so it can be fixed.'),
     'renderer_hint': ('Default: the renderer with every graphics option, which replays the PS4\'s graphics work on your '
-                      'graphics card.\n\nArico Engine (experimental, off by default): a new engine that draws straight '
+                      'graphics card.\n\nArico Engine (the default): a new engine that draws straight '
                       'from the game\'s own render calls with its own Vulkan code, so the PS4 graphics work is never '
                       'made and replayed, which saves processor work. It has DLAA, FSR 3.1, FSR 4, '
                       'TAA and XeSS, frame generation, ambient occlusion and shadow timing. Not yet: HDR, sharpening, '
@@ -2063,6 +2067,23 @@ class Launcher:
         self.recover_practice()
         self.root.after(100, self.pump)
         self.root.after(5000, self.music_tick)
+        self.root.after(600, self.arico_notice)
+
+    def arico_notice(self):
+        """Once per player (owner 2026-12-25): the Arico Engine is now the default renderer, and how to switch back.
+        Marked as shown before it opens, so a closed window never shows it twice. TLG_LAUNCHER_NOTICE=0: never (tests)."""
+        if self.settings.get('arico_notice_shown') or os.environ.get('TLG_LAUNCHER_NOTICE') == '0':
+            return
+        self.settings['arico_notice_shown'] = True
+        tlg_run.save_settings(self.settings)
+        if self.settings.get('renderer') != 'vulkan':
+            return
+        try:
+            messagebox.showinfo(self.t('arico_notice_title'),
+                                self.t('arico_notice', video=self.t('video'), renderer=self.t('renderer'),
+                                       default=self.t('renderer_default')), parent=self.root)
+        except tk.TclError:
+            pass
 
     def wheel(self, event):
         """The mouse wheel scrolls the scroll area under the pointer (lists and text scroll themselves)."""
@@ -3651,7 +3672,7 @@ class Launcher:
         ini_path = tlg_run.USER_DIR / 'tlg.ini'
         old_ini = tlg_run.read_ini(ini_path)
         values = {**self.presets[index][1], 'game_smaa': 1}  # as the in-game menu (SetUpscaler)
-        old_renderer = self.settings.get('renderer', 'default')
+        old_renderer = self.settings.get('renderer', 'vulkan')
         if index in preset_share.DECK_INDEXES:  # a Steam Deck entry: its resolution, frame rate, engine and flags too
             preset_share.remember_before_deck(self.settings, old_ini)
             preset_share.deck_flags_on(self.settings)
@@ -3676,7 +3697,7 @@ class Launcher:
                 holder[1].set(bool(flags.get(name)))
         if new_settings:
             self.refresh_status()
-        if self.settings.get('renderer', 'default') != old_renderer:
+        if self.settings.get('renderer', 'vulkan') != old_renderer:
             self.renderer_changed()  # greys or ungreys the other renderer's rows
         self.reload_ini()
         self.refresh_preset()

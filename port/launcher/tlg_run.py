@@ -260,7 +260,7 @@ def debug_flags_changed(settings):
 
 
 # The renderer (merge plan M3 (7)): 'default' is this port's renderer; 'vulkan' the engine-to-Vulkan backend
-# (TLG_VKB=1, experimental), which draws from the engine's own render calls. Read at start (restart to switch).
+# (TLG_VKB=1), which draws from the engine's own render calls. Read at start (restart to switch).
 RENDERERS = ('default', 'vulkan')
 
 # Start-up variables of the default renderer only (read by gpu/shadps4/video_core and its settings, never by the backend):
@@ -287,7 +287,7 @@ def backend_on(settings):
     explicit = os.environ.get('TLG_VKB')
     if explicit is not None and explicit != '':
         return explicit != '0'
-    return settings.get('renderer', 'default') == 'vulkan' or ini_renderer() == 'vulkan'
+    return settings.get('renderer', 'vulkan') == 'vulkan' or ini_renderer() == 'vulkan'
 
 
 def tall_ui(settings):
@@ -326,7 +326,7 @@ def their_renderer_flag(name):
 
 
 DEFAULT_SETTINGS = {
-    'renderer': 'default',         # RENDERERS: the default renderer or the engine-to-Vulkan backend (experimental)
+    'renderer': 'vulkan',          # RENDERERS: the Arico Engine (engine-to-Vulkan backend, the default since owner 2026-12-25) or the classic renderer
     'reflex': 'auto',              # NVIDIA Reflex under the backend (TLG_REFLEX): auto (on with DLSS frame generation) | on | boost | off
     # Source tree: the merged game view and the console modules of ~/decomp. Package: the player
     # picks the game folder; libSceNgs2.sprx goes in system_lib/ next to the executable.
@@ -482,6 +482,13 @@ def load_settings():
         if settings.get('frame_rate') == 'unlocked':
             settings['frame_rate'] = '120'
         settings['frame_rate_2026_11'] = True
+    # Once (owner 2026-12-25): the Arico Engine becomes the default renderer, for players who had the old
+    # default stored too (settings.json keeps every key). Nothing else changes: no BACKEND_DEFAULTS, the
+    # other settings stay as they were. The launcher says so once (Launcher.arico_notice); switching back
+    # later stays, as the marker is saved with the next save.
+    if not settings.get('renderer_arico_2026_12'):
+        settings['renderer'] = 'vulkan'
+        settings['renderer_arico_2026_12'] = True
     # The in-game menu may have changed the mouse since: tlg.ini wins for those keys.
     ini = read_ini(user_dir() / 'tlg.ini')
     try:
@@ -1605,7 +1612,7 @@ def launch(settings, seconds=0, extra_env=None, detached=False, header=()):
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
         out.write((build_info() + '\n').encode('utf-8'))   # always, Advanced logging or not
         if backend_on(settings):
-            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1, experimental)\n')
+            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1)\n')
         out.write(''.join(line + '\n' for line in header).encode('utf-8'))
         if settings.get('debug_logging'):
             out.write(b'Advanced logging: on\n')

@@ -91,7 +91,7 @@ class DeckPreset(unittest.TestCase):
         self.assertEqual(preset_share.DECK_SETTINGS['renderer'], 'vulkan')
         import tlg_run
         self.assertIn('vulkan', tlg_run.RENDERERS)
-        self.assertEqual(tlg_run.DEFAULT_SETTINGS['renderer'], 'default')  # everyone else: not by default
+        self.assertEqual(tlg_run.DEFAULT_SETTINGS['renderer'], 'vulkan')  # everyone: the default since owner 2026-12-25
         names = {flag[0]: flag for flag in tlg_run.DEBUG_FLAGS}
         for name in preset_share.DECK_FLAGS:
             self.assertIn(name, names)

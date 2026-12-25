@@ -1,4 +1,4 @@
-# Arico Engine (experimental)
+# Arico Engine
 
 <p align="center"><img src="screenshots/arico.jpg" alt="Trico in the armored helmet, horns glowing" width="480"></p>
 
@@ -62,7 +62,9 @@ directly. No command lists, no copies. Only the PS4 shaders are still translated
 
 ## Try it
 
-- **Steam Deck:** pick a *Steam Deck* entry in the launcher's preset list.
-- **Any PC:** set *Renderer* to *Arico Engine (experimental)* on the launcher's Graphics page.
+The game starts with it: it is the default renderer. The launcher says so once, at its first start.
 
-Still experimental: if something goes wrong, switch back and report it with the log.
+- **Steam Deck:** pick a *Steam Deck* entry in the launcher's preset list.
+- **Going back:** set *Renderer* to *Default* on the launcher's Video page.
+
+Tested on PC and Steam Deck, but new to players: if something looks wrong, switch back and report it with the log.

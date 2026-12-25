@@ -15,7 +15,7 @@
 
 An unofficial Windows and Linux PC port of The Last Guardian (PS4). The game code runs natively on
 your CPU. The graphics go through a translation layer based on the shadPS4 emulator, or through the
-[Arico Engine](docs/arico-engine.md) by @thearturord (experimental), which skips that layer: faster,
+[Arico Engine](docs/arico-engine.md) by @thearturord (new), which skips that layer: faster,
 and true to the game at high frame rates. It adds
 DLSS and FSR, frame generation, ultrawide support, an optional texture pack, an in-game graphics menu
 and a [photo mode](#photo-mode).
@@ -43,12 +43,12 @@ No game files are included. You need your own copy, dumped from your own PS4.
 
 **Made by us, not in any version of the game:**
 
-- **[Arico Engine (experimental)](docs/arico-engine.md):** a new graphics engine by
+- **[Arico Engine (new)](docs/arico-engine.md):** a new graphics engine by
   @thearturord that skips the PS4 emulation layer. Faster on every PC (60% on a Steam Deck in the
   heaviest scenes), the game as designed at high frame rates, and built for the future, with ray tracing and
   more within reach.
-  The Steam Deck entries turn it on. On other PCs, pick it under *Renderer* on the launcher's
-  Graphics page.
+  It is the default renderer: the game starts with it. If something looks wrong, switch back under
+  *Renderer* on the launcher's Video page.
 - **[Photo mode](#photo-mode):** freeze the world, fly a free camera anywhere and save lossless
   PNG screenshots at full render resolution.
 - **[Free camera, live world](#photo-mode):** unfreeze the world and keep the free camera. Watch
