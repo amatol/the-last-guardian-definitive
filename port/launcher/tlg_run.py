@@ -504,7 +504,30 @@ def load_settings():
         settings['key_map'] = parse_key_map(ini['key_map'])
     if 'menu_confirm' in ini:
         settings['menu_confirm'] = ini['menu_confirm']
+    take_menu_resolution(settings, ini)
     return settings
+
+
+def take_menu_resolution(settings, ini):
+    """Issue 368: the in-game menu's Resolution row leaves its pick for the next start in tlg.ini
+    (resolution=WxH). It becomes the launcher's own setting here, once, and the line goes: the
+    launcher setting stays the one place the size is kept, so a later change in a launcher (or on
+    RecompLauncher's page) is never overridden by an old pick."""
+    picked = ini.get('resolution')
+    if picked is None:
+        return
+    if picked not in RESOLUTIONS:
+        print(f'tlg.ini resolution={picked}: not a listed size, left out', file=sys.stderr, flush=True)
+    elif settings.get('resolution') != picked:
+        settings['resolution'] = picked
+        try:
+            save_settings(settings)
+        except OSError:
+            return   # keep the line: the next start tries again
+    try:
+        drop_ini_keys(user_dir() / 'tlg.ini', ('resolution',))
+    except OSError:
+        pass
 
 
 def menu_confirm(settings):
@@ -645,6 +668,16 @@ def update_ini(path, values):
     lines += [f'{k}={v}' for k, v in values.items() if k not in seen]
     path.parent.mkdir(parents=True, exist_ok=True)   # before the game's first run the folder is missing
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def drop_ini_keys(path, keys):
+    """Removes keys from tlg.ini, keeping every other line."""
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding='utf-8').splitlines()
+    kept = [line for line in lines if '=' not in line or line.split('=', 1)[0].strip() not in keys]
+    if len(kept) != len(lines):
+        path.write_text(''.join(line + '\n' for line in kept), encoding='utf-8')
 
 
 # The serial the GPU backend names this game's shader cache after (another region's copy: its
@@ -827,6 +860,9 @@ def prepare(settings, log=print):
     # derived again from the new options; an explicit TLG_RENDER_RESOLUTION still wins.
     for key in os.environ.pop('TLG_DERIVED', '').split(','):
         os.environ.pop(key, None)
+    # A Resolution pick made in game while a launcher window stayed open (its settings were loaded
+    # before the pick) counts for this start too (issue 368).
+    take_menu_resolution(settings, read_ini(user_dir() / 'tlg.ini'))
     game = game_image.files_dir(settings['game_dir'])  # a .zar: its extracted small files
     # The Quality row (tlg.ini): the render size below (DLSS / FSR upscale) or above (supersampling,
     # experimental, with the GPU heap above 4 GiB) the output size.
@@ -1308,6 +1344,11 @@ def build_env(settings, extra=None):
     # The game renders natively at the patched size: the upscaler stays off (vk_temporal_upscaler).
     if applied_resolution:
         env['TLG_RESOLUTION_PATCH'] = applied_resolution
+    else:
+        # "Apply and restart" inherits the environment: a size patched on the previous launch must
+        # not stay when this one runs at the game's own 1920x1080 (issue 368: the in-game
+        # Resolution row reads the running size from it).
+        env.pop('TLG_RESOLUTION_PATCH', None)
     # The UI canvas (tlg_lua.cpp: where the subtitles go on it).
     if applied_ui_canvas:
         env['TLG_UI_CANVAS'] = applied_ui_canvas

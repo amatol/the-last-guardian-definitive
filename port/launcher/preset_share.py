@@ -61,7 +61,7 @@ GAME_STOCK = {**GAME_RECOMMENDED, 'dlaa': '0', 'sharpen': '0', 'lod_bias': '0', 
 LOWEND_NAME = 'Low-end PC'
 GAME_LOWEND = {**GAME_STOCK, 'shadow_distance': '50', 'shadow_lite': '1'}
 # Steam Deck: two launcher-only entries in the preset list (the in-game menu cannot change the
-# resolution or the engine). Both run the Arico Engine (renderer 'vulkan') at 1280x800 with the
+# engine; it changes the resolution only through its own Resolution row, issue 368). Both run the Arico Engine (renderer 'vulkan') at 1280x800 with the
 # game's own 30 FPS, the Low-end PC look with ambient occlusion and the far landscape kept, motion
 # blur off, shadow timing on, and the Steam Deck pair of debug flags (DECK_FLAGS). They differ in
 # the upscaler, both at Quality (854x534 drawn): FSR 3.1 has the higher FPS (38.0 vs 34.6 average

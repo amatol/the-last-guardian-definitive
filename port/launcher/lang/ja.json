@@ -1460,6 +1460,10 @@
     "Greyed: not available with the Arico Engine yet.": "グレー表示：Arico Engine ではまだ使えません。",
     "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "Arico Engine では、アンチエイリアス（DLAA、FSR、TAA）またはアップスケーラーの上で動作し、それらの深度と動きを使います。",
     "The game cannot start": "ゲームを起動できません",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "この The Last Guardian にはアップデート 01.03 が適用されていません。\n\nこの移植はアップデート 01.03 のゲームコード用に作られています。他のバージョンでは、フレームレート設定や移植の修正が機能しません。\n\nベースゲームと同じフォルダーにアップデート 01.03 を上書きでインストールしてから、ゲームをもう一度起動してください。"
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "この The Last Guardian にはアップデート 01.03 が適用されていません。\n\nこの移植はアップデート 01.03 のゲームコード用に作られています。他のバージョンでは、フレームレート設定や移植の修正が機能しません。\n\nベースゲームと同じフォルダーにアップデート 01.03 を上書きでインストールしてから、ゲームをもう一度起動してください。",
+    "Resolution (requires restart)": "解像度（再起動が必要）",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "ゲームが描画する画像のサイズです。起動時に決まるため、変更には「適用して再起動」が必要です（または次回起動時に反映）。小さいほど高速です。テレビにつないだ Steam Deck では 1280 x 720 (16:9) がテレビに合い、最もよく動きます。21:9 と 32:9 は視野を広げます。32:9 は実験的です。",
+    "Now:": "現在:",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION がゲーム外で設定されており、次回起動時はそちらが優先されます:"
   }
 }

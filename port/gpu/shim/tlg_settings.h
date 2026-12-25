@@ -265,7 +265,11 @@ struct Values {
     /// Set by tlg_lua.cpp when the game ends a stage load; the texture cache takes it.
     std::atomic<bool> stage_loaded{false};
     // Startup: tlg_run.py turns them into patches and environment variables; "Apply and restart".
-    std::atomic<int> render_resolution{0};
+    /// Display > Resolution (issue 368): the output size picked in the menu for the next start, an
+    /// index into TlgGraphics::OutputSizes; -1 = none picked. Saved as tlg.ini resolution=WxH only
+    /// while it differs from the size this launch runs at; the launcher takes it from there at the
+    /// next start into its own setting (tlg_run.load_settings) and removes the line.
+    std::atomic<int> resolution{-1};
     std::atomic<int> engine_fps{120};
     std::atomic<bool> deferred_readback{true};
     std::atomic<bool> stale_readback{true};
@@ -277,7 +281,9 @@ struct Values {
     /// Set before an "Apply and restart"; cleared once the new launch shows the game. tlg_run.py
     /// restores the previous startup options when a launch never cleared it.
     std::atomic<bool> restart_unconfirmed{false};
-    int startup_render_resolution = 0, startup_engine_fps = 120;
+    /// The output size this launch runs at (OutputSize), an index into OutputSizes; -1 = not listed.
+    int startup_resolution = -1;
+    int startup_engine_fps = 120;
     /// The engine rate this launch really runs at (tlg_run.py's TLG_ENGINE_FPS): 60 when the frame
     /// rate patch does not apply to this game build.
     std::atomic<int> applied_engine_fps{120};
@@ -426,6 +432,8 @@ int RenderPreset();
 bool ResolutionNeedsRestart();
 /// A startup graphics option differs from the one this launch started with.
 bool GraphicsNeedRestart();
+/// A Resolution row pick that differs from the size this launch runs at (issue 368).
+bool ResolutionPending();
 /// Realistic tree shade (leaf_ambient_occlusion_pass.cpp): the material entries the shader pass treats
 /// as leaves (0: TLG_LEAF_AO=off, the pass is left out), read once at start.
 unsigned LeafAoMaterials();
