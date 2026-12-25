@@ -1249,6 +1249,7 @@ struct DrawJob final : Stream::Job {
     u32 color_format0{};
     bool record{};    ///< R3: a record-mode draw: its resources are in its row (push row base), the global set is bound
     bool hdr_out{};   ///< the engine's HDR output pass with an upscale session: `image_map` holds its images (Aa::RunUpscaleHdr)
+    bool hdr_pass{};  ///< the engine's HDR output pass in an upscale session, mapped or not (issue 347: Aa::HdrOutputPassRecorded after it)
     std::vector<std::pair<u32, VkImage>> image_map; ///< index into b.images -> the image it views (the HDR output pass only; empty otherwise)
     void Run(vk::CommandBuffer cmd) override;
     static void* operator new(size_t) {
@@ -2269,6 +2270,7 @@ void Record(u64 ctx, Variant& v, const VkbVulkan::FixedState& fixed, u32 kind, u
     u32 buffer_index = 0;
     LateList* const late = ResolveOnRecorder() && !(v.record && BatchOn()) ? &job->late : nullptr; // R2b (note 64); R3b: a batched draw's index buffer is found now
     LateImages* const late_imgs = late_images ? &job->late_images : nullptr; // R2b part 2b
+    job->hdr_pass = v.hdr_out && Core::Vkb::Aa::UpscaleSession();
     // issue 42: the draw's sampler look (the anisotropy setting; the scene texture bias for a scene material pass while the AA runs)
     const Core::Vkb::Aa::SamplerLook look = Core::Vkb::Aa::LookFor(v.key.mrt_mask);
     const bool dc = t_depth_pass && DepthCensusOn();
@@ -3688,12 +3690,15 @@ void DrawJob::Run(vk::CommandBuffer cmd) {
             }
         }
     }
+    if (hdr_pass) [[unlikely]] {
+        Core::Vkb::Aa::HdrOutputPassRecorded(); // issue 347: the frame's interface image is used up (or counted as unused)
+    }
     Stream::Pass ui_pass;
     boost::container::small_vector<Stream::Use, 9> ui_uses;
     const Stream::Pass* use_pass = &pass;
     std::span<const Stream::Use> use_attachments{attachment_uses.data(), attachment_uses.size()};
     if (color_format0 == static_cast<u32>(vk::Format::eB10G11R11UfloatPack32) && pass.color_count == 1 && !attachment_uses.empty() &&
-        static_cast<float>(pass.extent.width) < fixed.viewports[0].width && Core::Vkb::Aa::HdrUiDraw(fixed.viewports[0].width, fixed.clip_disabled)) [[unlikely]] {
+        static_cast<float>(pass.extent.width) < fixed.viewports[0].width && Core::Vkb::Aa::HdrUiDraw(fixed.viewports[0].width, fixed.clip_disabled, true)) [[unlikely]] {
         // HDR output: the game's interface draws into the render-size float frame with an output-size viewport (only its top-left part fits; the HDR
         // output pass then blows it up: big, cut-off text). The frame is upscaled now (once a frame) and the interface draws into that output-size image
         // (and an output-size depth/stencil stand-in); the HDR output pass then samples it (RunUpscaleHdr), as the normal renderer's StartEngineHdrUi
