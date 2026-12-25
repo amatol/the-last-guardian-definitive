@@ -18,6 +18,7 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 
 | Switch | Values (default) | Kind | What it does |
 |---|---|---|---|
+| `TLG_ALLOW_OTHER_EBOOT` | `1` = on (default off) | debug | Starts the game even when eboot.bin is not the game code of update 01.03 (frame rate patches and most fixes then do nothing). Without it the game stops at start with a "The game cannot start" message. |
 | `TLG_ASYNC_GUARD` | 0 (or any non-number) = off, 1 = fix, 2 = skip every record (test only) (default 1) | debug | Skips async-compute result records whose pool is already freed, fixing the null-pointer crashes of #86 and related issues. |
 | `TLG_ASYNC_GUARD_DETAIL` | 0 = off (default on) | debug | When the async guard skips a record, also logs which pool and what compute work was still open; 0 logs only the "skipped" line. |
 | `TLG_AUDIO` | `none` = no sound device (default: SDL audio) | test | `none` runs without an audio device; sound goes to a silent timer, for headless runs. |
@@ -65,7 +66,7 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_SAVE_TOAST` | `0` = off (default on) | player | Shows "Game saved" in the corner after each save. |
 | `TLG_SEMA_FAST` | value starting with `0` = off (default on) | debug | #41 fast semaphores: each has its own lock and an ID table; launcher Debug > Flags can turn it off. |
 | `TLG_SENSOR_MODE` | value starting with `1` = on (default off) | player | Allows sensor mode, where L3+R3 or TLG_MOTION_BUTTON toggles stick-driven tilt and shake for motion prompts. |
-| `TLG_STICK_DEADZONE` | fraction 0..0.5 (default 0.10) | player | Stick dead zone against drift; rest of the range is rescaled; set by the launcher from its stick_deadzone percent. |
+| `TLG_STICK_DEADZONE` | fraction 0..0.5 (default 0.10) | player | Stick dead zone against drift; rest of the range is rescaled; set by the launcher from its stick_deadzone percent. It is the whole dead zone: the game's own 25 % is taken out where the sticks are handed to the game (issue 351). |
 | `TLG_STICK_DEADZONE_RIGHT` | fraction 0..0.5 (default: same as TLG_STICK_DEADZONE) | player | Separate dead zone for the right stick; set by the launcher. |
 | `TLG_WALK_STICK` | fraction 0.1..1 (default 0.5) | test | How far the move keys push the left stick while the walk key (default Left Ctrl) is held (issue #154). |
 | `TLG_STOP_REPORT_MS` | milliseconds, 0/unset = off | debug | Logs every thread's state when no frame comes for that long, and again at 2, 4 and 8 times it; launcher Advanced logging sets 250. |
@@ -92,9 +93,11 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_HEADLESS` | any value except empty or `0` = on (default off) | test | Hidden window that never takes focus; implies auto start. The launcher clears the restart command. |
 | `TLG_HOOK_RIP_RELATIVE` | `0` = off (default on) | debug | Code hooks may move RIP-relative instructions, with the displacement fixed. |
 | `TLG_HRTIMER_CENSUS` | `1` = on (default off) | debug | Census of short high-resolution timer waits per thread, logged every 4096 waits. |
-| `TLG_JOB_BLOCKED_SLEEP` | `1` = on (default off) | test | When only parked jobs are left, one worker watches and the others sleep. Measured slower. |
+| `TLG_JOB_BLOCKED_SLEEP` | `1` = on (default off; launcher debug flag "Workers sleep while blocked", ticked by the Steam Deck entries) | player | When only parked jobs are left, one worker watches and the others sleep. Slower on a desktop PC; on the Steam Deck about +14% FPS on average (processor and graphics share one power budget). Use with `TLG_SR2_EDGE`. |
+| `TLG_SR2_EDGE` | `1` = on (default off; launcher debug flag "Trico attachment order", ticked by the Steam Deck entries) | player | By @thearturord: makes Trico's attachment step wait until the game has reset its item table, so sleeping workers (`TLG_JOB_BLOCKED_SLEEP`) cannot change the order. |
 | `TLG_LEGACY_ENGINE_LOADING` | value starting with `1` = on (default off) | debug | Gives the game's resource loading and streaming threads back to the engine. |
 | `TLG_LEGACY_ENGINE_SOUND` | value starting with `1` = on (default off) | debug | Gives the game's sound engine and per-frame sound task back to the engine. |
+| `TLG_LEGACY_STICK_DEADZONE` | value starting with `1` = on (default off) | debug | The sticks go to the game as they are, so the stick dead zone adds to the game's own 25 % (0 % acts as 25 %, 50 % as 62.5 %), as before issue 351. |
 | `TLG_LOG` | comma list `<category>:<level>`, categories CP, RASTER, UPLOAD, IMAGE, BUFFER, GEN, HOOK, GATE, PRESENT, GPU, RUNTIME, SAVE or ALL; levels error, warn, info, trace (default: every category warn) | debug | Log level per category of the renderer's own log (e.g. `GEN:trace,ALL:info`). |
 | `TLG_PAD_REPLAY_AFTER` | `<event text>@<ms>` (default unset) | test | The pad replay starts that many ms after the first timeline event containing the text, instead of waiting for `replay` in TLG_PAD_FILE. |
 | `TLG_PAD_REPLAY_SYNC` | timeline file of the recording (default unset = off) | test | Keeps the replay clock in step with the recorded run: at each recorded cutscene or scene event the replay time is set to the recorded time. |
@@ -203,6 +206,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_SHADER_PREBUILD` | 0/1 (1) | player | Overrides tlg.ini `shader_prebuild`: build the shipped shader list into the cache in the background at start. |
 | `TLG_SHADOW_DISTANCE` | number 0..400 (100) | player | Overrides tlg.ini `shadow_distance`: % of the game's shadow distance (menu 10..100). |
 | `TLG_SHADOW_LITE` | number 0..400, meant 0/1 (0) | player | Overrides tlg.ini `shadow_lite`: 1 leaves out the closest of four sun shadow layers. |
+| `TLG_SHADOW_STAGGER` | `0` \| `1` (tlg.ini `shadow_stagger`, default 0) | player | Overrides tlg.ini `shadow_stagger` (menu "Shadow timing"): Arico Engine (`TLG_VKB=1`) only, redraws the far sun shadow maps less often (nearest every frame, next every 2nd, far ones every 3rd). The Steam Deck entries turn it on. |
 | `TLG_SHOW_FPS` | 0/1 (0) | player | Overrides tlg.ini `show_fps`: performance overlay (F10 toggles). |
 | `TLG_SLOT_LOCK` | `0` = off, else on (on) | debug | 0 = old way: no lock around the slot free list. |
 | `TLG_SLOT_STABLE` | `0` = off, else on (on) | debug | 0 = old way: slot blocks move when the list grows. |
@@ -240,7 +244,9 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_VKB_XBOX_PAD` | `0` = off (default on) | debug | The new engine swaps the game's pad button pictures for Xbox ones when Xbox icons are on; `0` = no swap. |
 | `TLG_ANISO` | 0, 2, 4, 8 or 16 (0 = the game's own filter) | player | Overrides tlg.ini `aniso`: texture anisotropy. |
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
-| `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the column cap Lua then loads instead). |
+| `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the beam slide-turn wait of the settings tick still runs). |
+| `TLG_LEGACY_GATHER_UNMARK` | value starting with `1` = on (default off) | debug | Black wall patches (live issue 118, work issue 354): the old rule, where a hot or gathered readback run cleared the GPU mark of its whole run, also of pages a deferred readback still had to write back (normal renderer only; buffer_cache.cpp). |
+| `TLG_LEGACY_COLUMN_CAP` | value starting with `1` = on (default off) | debug | Beam slide turns (issue #120, work issue 361): the old s14-only 30 FPS cap (only while the Lua frame-rate rules are off) instead of the wait at Trico's turn planner on every beam at every frame rate. |
 | `TLG_SHADOW_SCALE` | 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value. |
 
 ## GPU memory: buffers, textures, readbacks
@@ -272,6 +278,9 @@ Buffer cache, texture cache, page manager and GPU memory budget.
 | `TLG_HOT_PAGES` | `1` = on (default off; also needs HotPages toggle) | test | Pages written over and over stay writable and are uploaded on every use; measured slower (33 FPS). |
 | `TLG_IMAGE_FLAGS_FIX` | `0` = off (default on) | debug | Updates image flags atomically, avoiding lost CpuDirty and Picked freezes; 0 restores plain updates. |
 | `TLG_LEGACY_DISCARD_RANGES` | `1` = old way (default off) | debug | Buffer cache: a memcpy/memset over whole pages also drops their GPU-written ranges, so a later download can't copy stale GPU bytes over newer game data (AntennaRoom black wedges); 1 keeps the ranges as before. Read at start. |
+| `TLG_LEGACY_TEXTURE_EDGES` | `1` = old way (default off) | debug | Texture cache (issue 354): a texture's bytes on a first or last page shared with other data are compared again when the texture is next used, after a write to that other data left the page unwatched; 1 = not compared (old: such a change was missed and the texture kept stale contents, often its small mips). Read at start; live: toggle file second mask bit 16384. |
+| `TLG_TEXTURE_CHECK` | MiB per second; 0/unset = off | debug | Texture cache (issue 354): compares cached block-compressed textures that nothing marked for a new upload with what an upload from game memory or GPU data would give now, mip by mip, round-robin; logs each texture that differs ("Texture check: ...", mips all zero in the cache = drawn black) and a 5 s summary, and uploads it again. Live, once over all textures: toggle file second mask bit 32768. Reads every texture back (up to about 256 MB of staging memory per step in the live pass; not for low-memory machines) and changes buffer-cache state as an upload would: for tests only. |
+| `TLG_TEXTURE_CHECK_REPAIR` | `0` = only report (default on) | debug | With `TLG_TEXTURE_CHECK` or the live bit: `0` leaves textures found different as they are (they keep drawing wrong), for pictures of the fault. |
 | `TLG_LRU_LOCK` | `0` = old unlocked way (default on) | debug | Locks the texture LRU cache for Touch/Free/Insert across GPU threads. |
 | `TLG_MAX_BUFFER_MB` | MB; 0/unset = driver limit | debug | Lowers the buffer-size limit the arenas see, to reproduce AMD Windows (2048) or RADV (4095) limits. |
 | `TLG_PAGE_HISTORY` | `1` = on (default off) | debug | Keeps recent page-tracking changes to print in the FAULT LOOP report. Launcher Advanced logging and Debug > Flags. |
@@ -698,7 +707,8 @@ Vulkan renderer, upscalers, presentation and GPU tools.
 | `TLG_UI_TRACE` | value starting with `1` = on from the start (default off) | debug | Traces what the chosen UI pixel shaders read from game memory. It can also be started in-game with /uitrace. It writes uitrace.json. |
 | `TLG_UI_TRACE_PS` | comma list of hex pixel shader hashes (default `bb4d66bf`) | debug | Picks which pixel shaders the UI trace follows. |
 | `TLG_VIEW_TABLE` | `0` = off, `1` = shadow, `2` = on (default 2) | debug | Finds read-only image bindings by the engine's view id. With 0, each binding is found by its texture descriptor (the old path). |
-| `TLG_VKB` | `1` = on, `0` = off (default off; the launcher sets it when the renderer is vulkan) | player | Turns on the new Vulkan engine. A value set outside the launcher wins. With it on, frames in flight default to 1. |
+| `TLG_VKB` | `1` = on, `0` = off (default off; the launcher sets it when the renderer is vulkan) | player | Turns on the Arico Engine. A value set outside the launcher wins. With it on, frames in flight default to 1. |
+| `TLG_SHADOW_RATE` | `a,b,c,d` redraw rates per sun shadow layer, nearest first (unset = 1,2,3,3 when shadow timing is on) | test | Arico Engine only: sets other shadow timing rates and turns shadow timing on by itself; 1 = every frame. |
 | `TLG_VKB_AA` | `fsr3` (or `1`), `fsr4`, `dlaa`, `taa`, `xess`, `auto`, `off` (or `0`) (default off; the launcher sets it) | player | Anti-aliasing at start. `auto` = DLAA if DLSS is installed, else FSR 4 on RDNA 4, else FSR 3.1. A choice that cannot run hands over to another one. |
 | `TLG_VKB_AA_CENSUS` | value starting with `1` = on (default off) | debug | Counts draws per depth target (writes and tests) for the anti-aliasing work. |
 | `TLG_VKB_AA_CHOICE` | `0` = old way (default on) | test | Read by the launcher and the engine. With 0, `taa` or unknown values mean AA off without a log line, and the launcher only passes dlss, fsr3 and fsr4. |
@@ -936,6 +946,7 @@ Read by the launcher, build.sh and the packaging and test scripts, not by the ga
 | `TLG_TAIL_CLIMB_FIX` | 1/true/yes/on, any case (default off in code; launcher sets 1) | player | Applies the tail_climb_fix eboot patches (DeformableBridge SolveMove, PR #171) against stutter and sliding on Trico's tail. Debug > Flags, ticked. |
 | `TLG_TEST_NO_GPU` | any non-empty value (default unset) | build | `build.sh --test` skips CMake tests that need a GPU (ctest -LE gpu), for CI. |
 | `TLG_TEXPACK_KIT_URL` | URL or local folder (default github.com/tabnul/ps4-texturepack-generator/releases/download/kit-v1) | test | Where the texture-pack builder downloads its kit from. |
+| `TLG_LAUNCHER_NOTICE` | `0` = off (default on) | debug | The launcher's one-time message that the Arico Engine is now the default renderer (owner 2026-12-25; settings.json `arico_notice_shown`). `0`: never shown (the tests set it: a message box waits for a click). |
 | `TLG_LAUNCHER_XIM` | 1 / 0; unset = automatic | player | The Tk launcher's X input method (XIM): on to type with an input-method engine (Chinese, Japanese, Korean) in its fields, off for a fast start. Automatic: on only when the desktop has such an engine set up (GNOME input sources, ibus preload engines, fcitx profile; not known: off on Wayland, on on X11). With ibus behind XWayland, XIM held the window back for about a minute (launcher/input_method.py). |
 | `TLG_USER_DIR` | path (default: pointer file, else <port>/user) | player | Data folder for saves, tlg.ini, mods and caches; wins over the pointer file; tests set it. |
 | `TLG_VULKANINFO` | program (default `vulkaninfo`) | debug | vulkaninfo program used for VRAM heaps, the report page and --vulkan-info. |

@@ -5,6 +5,7 @@
 #include "native/native_prof.h"
 #include <cmath>
 #include <vector>
+#include <thread>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -371,6 +372,34 @@ void VideoOutDriver::Flip(const Request& req) {
                 std::printf("Frame pacing: median %.2f ms, stddev %.2f ms, p99 %.2f ms, %u frames over 1.5x median\n", median,
                             std::sqrt(std::max(0.0, sq / intervals.size() - mean * mean)),
                             sorted[std::min(sorted.size() - 1, sorted.size() * 99 / 100)], spikes);
+            }
+            // Same "CPU stats:" line as the normal renderer: whole-process CPU use per window
+            // ("cores busy" = CPU time / wall time), so logs of both renderers compare.
+            {
+                u64 cpu_us = 0;
+#ifdef _WIN32
+                FILETIME created, ended, kernel, user;
+                if (GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user)) {
+                    const auto ticks = [](const FILETIME& t) {
+                        return (u64(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+                    };
+                    cpu_us = (ticks(kernel) + ticks(user)) / 10;
+                }
+#else
+                rusage usage{};
+                if (getrusage(RUSAGE_SELF, &usage) == 0) {
+                    cpu_us = u64(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000000 +
+                             u64(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec);
+                }
+#endif
+                static u64 last_cpu_us = 0;
+                const unsigned threads = std::max(1u, std::thread::hardware_concurrency());
+                if (last_cpu_us && cpu_us >= last_cpu_us) {
+                    const double busy = (cpu_us - last_cpu_us) / (window * 1e6);
+                    std::printf("CPU stats: process %.1f%% of %u threads (%.2f cores busy)\n",
+                                std::min(100.0, busy * 100.0 / threads), threads, busy);
+                }
+                last_cpu_us = cpu_us;
             }
             intervals.clear();
             stalls_shown = 0;
