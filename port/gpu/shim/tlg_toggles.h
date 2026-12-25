@@ -100,7 +100,7 @@ enum : std::uint64_t {
     /// the old slices). New: the cached volume is replaced and the request built from memory.
     Volume3DReuseOld = 8192,
     /// test (owner 12-26): the "PC Settings" row of the game's Options menu in the old bold font
-    DoorLabelBold = 16384,
+    DoorLabelBold = 65536,
 };
 inline bool Disabled2(std::uint64_t bit) {
     return (__atomic_load_n(&runtime_disabled_optimizations2, __ATOMIC_RELAXED) & bit) != 0;
