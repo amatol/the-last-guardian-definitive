@@ -511,7 +511,7 @@ Vulkan renderer, upscalers, presentation and GPU tools.
 | `TLG_SCENE_DEBUG` | path to a trigger file (default unset = off) | debug | When the file exists it is deleted and that frame's scene-size proxy resolves and fills are logged. |
 | `TLG_SCENE_STENCIL_BITS` | `1` = on; unset/other = off | test | Forces the eight-draw stencil resampler for scene-size depth/stencil proxies even when the driver could blit or lacks stencil export. |
 | `TLG_SEM_SPIN` | `1` = on; unset/other = off | player | Timeline semaphore waits poll 8 times with short pauses before the kernel wait (WDDM wake-up latency, PR #174); launcher Debug > Flags sets 1. |
-| `TLG_SHADER_BUILD_STATS` | `1` = on; unset/other = off (stats also on with shader_prebuild) | test | Logs a line per shader the game had to translate itself and per cache lookup, to grow and check the shader list. |
+| `TLG_SHADER_BUILD_STATS` | `1` = on; unset/other = off (stats also on with shader_prebuild). Arico Engine: on unless `0` (a line per shader built while playing and the 5-second summary); `1` adds the per-frame and cache-use lines | test | Logs a line per shader the game had to translate itself and per cache lookup, to grow and check the shader list. |
 | `TLG_SHADER_LAYOUT_CHECK` | exactly `0` = off; else on (default on) | debug | Rejects shader recipes and lists of another layout id; 0 reads them anyway, judged on struct sizes only. |
 | `TLG_SHADER_LIST` | file path, or exactly `0` = no list (default `shader-list/shaders.tlgsl` next to the exe or its parent) | test | Shader list used by the shader prebuild. |
 | `TLG_SHADER_PREBUILD_DELAY_MS` | milliseconds (default 0) | test | Holds the background shader build back by this long, to test the waits for it. |

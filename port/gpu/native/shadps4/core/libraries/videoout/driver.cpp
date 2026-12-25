@@ -401,6 +401,15 @@ void VideoOutDriver::Flip(const Request& req) {
                 }
                 last_cpu_us = cpu_us;
             }
+            // The graphics card's memory, like the Classic Engine's "Memory stats:" line (owner 2026-12-25: same logs for troubleshooting)
+            if (g_presenter) {
+                u64 used = 0, budget = 0;
+                g_presenter->GpuMemory(used, budget);
+                if (budget) {
+                    std::printf("GPU memory: %llu MiB in use of %llu MiB the driver allows now; new engine\n",
+                                static_cast<unsigned long long>(used >> 20), static_cast<unsigned long long>(budget >> 20));
+                }
+            }
             intervals.clear();
             stalls_shown = 0;
             window_start = now;
