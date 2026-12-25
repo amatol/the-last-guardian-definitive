@@ -58,6 +58,37 @@ using LoadFn = int(__attribute__((sysv_abi))*)(void*, void*, const char*, uint64
                                                 const char*);
 LoadFn original;
 
+// Issue 365: our look settings that scale values of the game's environment objects (the post-effect
+// object: bloom, SSAO, SSR, motion blur, vignette, sharpen, fog distance, haze fringe; the shadow
+// object: shadow distance, lite shadows) are applied at the moment the game writes those objects.
+// The game writes them in its area functions of the lights script (environment, light, cutscene
+// cut and the delayed event step, which also runs the area's own extra function); area volumes,
+// cutscenes and events all go through them. GameEdits wraps these four to call _TLGAREA, which
+// the settings chunk defines (function Area). Before, our value came back only with the next
+// settings tick (every 15 frames): for that time the game's own values were drawn, and tree
+// shadows (Deck and Low-end PC presets) jumped out and back in. Other writers (stage scripts)
+// are still caught by the tick. TLG_LEGACY_AREA_TICK=1 keeps the old way (only the tick).
+bool LegacyAreaTick() {
+    static const bool legacy = [] {
+        const char* env = std::getenv("TLG_LEGACY_AREA_TICK");
+        return env != nullptr && env[0] == '1';
+    }();
+    return legacy;
+}
+
+// The game's return values are passed on; an error of the settings is logged once, like the tick's.
+constexpr std::string_view AreaWriteWrap = R"(
+do local ls,u=loadstring or load,unpack or table.unpack
+local function A() if not _TLGAREA then return end local ok,e=pcall(_TLGAREA)
+if not ok and e~=_TLGERR then _TLGERR=e local g=ls('--TLGLOG error: '..tostring(e)) if g then g() end end end
+local function P(...) return {n=select('#',...),...} end
+local w=0
+local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then w=w+1
+SetGI[n]=function(...) local r=P(o(...)) A() return u(r,1,r.n) end end end
+W('SetEnv') W('SetLight') W('onCut') W('onEvent_Delay')
+if w~=4 then local g=ls('--TLGLOG error: area settings wrap found '..w..' of 4 game functions') if g then g() end end end
+)";
+
 constexpr std::string_view Bootstrap = R"(
 do local n,ls,run=0,loadstring or load RegisterTick(function() n=n+1 if n>=15 then n=0
 local f,e=ls(run and '--TLGSET' or '--TLGSET new') local ok=true
@@ -1254,7 +1285,8 @@ std::string SetChunk() {
             "ExitCallback:Add(function() L('exit callbacks ran') end) end\n";
     code += std::string("_TLGQA_PAD=") + (s.combo_qa.load() == TlgSettings::PadComboQa ? "true" : "false") + "\n";
     char line[1024];
-    std::snprintf(line, sizeof(line),
+    const int length = std::snprintf(line, sizeof(line),
+                  "local function Area() local pp,cs=FindObject('_default_env_pp'),FindObject('_default_env_cs')\n"
                   "Scale(pp,'bloom','bloomAmount',%d) Feature(pp,'Bloom',%d)\n"
                   "Scale(pp,'ao','saoIntensity',%d,XY) Feature(pp,'SSAO',%d)\n"
                   "Scale(pp,'ssr','ssrStrength',%d) Feature(pp,'SSR',%d)\n"
@@ -1264,15 +1296,20 @@ std::string SetChunk() {
                   "Scale(pp,'fogd','fogParam',%d,XY)\n"
                   "Scale(pp,'lvca','lightVolumeChromaticAberration',%d,X)\n"
                   "Scale(cs,'shd','splitDistances',%d,ALL,nil,%s)\n"
+                  "end Area() _TLGAREA=%s\n"
                   "Feathers(%d) Fur(%d) Fov(%d) Grass(%s) BoyWind(%d) TreeWind(%d)\n",
                   s.bloom.load(), s.bloom.load(), s.ssao.load(), s.ssao.load(), s.ssr.load(),
                   s.ssr.load(), s.motion_blur.load(), s.motion_blur.load(),
                   s.vignette.load() * 0.01, std::min(s.game_sharpen.load(), 100),
                   s.fog_distance.load(), s.haze_fringe.load(),
                   std::clamp(s.shadow_distance.load(), 10, 100),
-                  s.shadow_lite.load() ? "{-1}" : "nil", s.trico_feathers.load(),
+                  s.shadow_lite.load() ? "{-1}" : "nil", LegacyAreaTick() ? "nil" : "Area",
+                  s.trico_feathers.load(),
                   std::clamp(s.trico_fur.load(), 0, 500), s.fov.load(),
                   s.grass_smooth.load() ? "true" : "false", s.boy_wind.load(), s.tree_wind.load());
+    if (length < 0 || length >= int(sizeof(line))) {
+        std::printf("Lua: settings line cut at %zu of %d characters\n", sizeof(line) - 1, length);
+    }
     code += line;
     // Arico Engine with its own anti-aliasing (DLAA, FSR 3.1, FSR 4, XeSS, TAA; native_vkb_aa.h): the game's own AA entry
     // is turned off, as the engine's AA does that job (box 12-14: +3 to +4% FPS; Steam Deck profiles 12-17). It comes back
@@ -1426,6 +1463,14 @@ bool CutHints(std::string& patched, std::string_view name) {
 
 bool GameEdits(std::string& patched, std::string_view name) {
     const auto& s = TlgSettings::Get();
+    if (name == "data_trico/game/scripts/stages/common/lights/missionGI.lua") {
+        if (LegacyAreaTick()) {
+            std::printf("Lua: area look settings at the tick only (TLG_LEGACY_AREA_TICK=1)\n");
+            return false;
+        }
+        patched += AreaWriteWrap; // issue 365, see LegacyAreaTick
+        return true;
+    }
     if (s.level_select && name == "data_trico/game/scripts/startup.lua") {
         patched += QaMenu;
         return true;
