@@ -353,6 +353,7 @@ private:
     std::atomic<u64> readback_hot_regions{};
     std::atomic<u64> readback_hot_bytes{};
     std::atomic<u64> readback_hot_skipped{};
+    std::atomic<u64> readback_gather_kept{}; ///< tlg (issue 354): pages a hot/gather run left marked
     std::atomic<u64> readback_stale_bytes{};
     std::atomic<u64> readback_false_share_skips{};
     // tlg write-fault neighbour gather (load dip): window in bytes (TLG_RB_WRITEGATHER KiB,

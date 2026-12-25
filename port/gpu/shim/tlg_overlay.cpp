@@ -678,6 +678,49 @@ void FloatSliderRow(const char* label, std::atomic<float>& value, const TlgGraph
     ImGui::PopID();
 }
 
+// Display > Resolution (issue 368): the output size for the next start, so a start without the
+// launcher's window (Steam Deck, RecompLauncher's direct start) can change it too. The launcher's
+// resolution patch sets the size at start, under both engines; the pick waits in tlg.ini until the
+// launcher takes it (TlgSettings::ResolutionPending, tlg_run.load_settings).
+void ResolutionRow() {
+    namespace G = TlgGraphics;
+    auto& s = TlgSettings::Get();
+    static const std::vector<std::string> labels = [] {
+        std::vector<std::string> out;
+        for (const std::string_view size : G::OutputSizes) {
+            int w = 0, h = 0;
+            std::sscanf(std::string(size).c_str(), "%dx%d", &w, &h);
+            const float ratio = float(w) / float(h);
+            out.push_back(std::to_string(w) + " x " + std::to_string(h) +
+                          (ratio > 3.4f ? " (32:9)" : ratio > 2.2f ? " (21:9)" : ratio > 1.7f ? " (16:9)" : " (16:10)"));
+        }
+        return out;
+    }();
+    const int count = int(G::OutputSizes.size());
+    const int running = s.startup_resolution;
+    const int shown = s.resolution >= 0 ? s.resolution.load() : running;
+    int ow = 0, oh = 0;
+    TlgSettings::OutputSize(ow, oh);
+    const std::string now = std::to_string(ow) + " x " + std::to_string(oh);
+    Row(TR("Resolution (requires restart)"));
+    if (!ImGui::BeginCombo("##value", shown >= 0 ? labels[shown].c_str() : now.c_str())) {
+        if (const int i = StepPick(StepDir(), shown, count); i >= 0) Store(s.resolution, i, true);
+    } else {
+        for (int i = 0; i < count; ++i) {
+            if (ImGui::Selectable(labels[i].c_str(), i == shown) && i != shown) Store(s.resolution, i, true);
+        }
+        ImGui::EndCombo();
+    }
+    static std::string help;
+    help = TR("The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.");
+    help += std::string(" ") + TR("Now:") + " " + now + ".";
+    if (const char* forced = std::getenv("TLG_RESOLUTION"); forced && forced[0]) {
+        help += std::string(" ") + TR("TLG_RESOLUTION is set outside the game and wins at the next start:") + " " + forced + ".";
+    }
+    Help(help.c_str(), {labels[1], labels[1]});
+    ImGui::PopID();
+}
+
 const char* UpscalerLabel(int upscaler) {
     switch (upscaler) {
     case TlgSettings::UpscalerFsr3: return "FSR 3.1";
@@ -844,7 +887,7 @@ void EndTheirs() {
 }
 void TheirsNote() {
     if (BackendRuns()) {
-        ImGui::TextDisabled("%s", TR("Greyed: not available with the Vulkan backend yet."));
+        ImGui::TextDisabled("%s", TR("Greyed: not available with the Arico Engine yet."));
     }
 }
 
@@ -865,6 +908,7 @@ void ImageTab() {
         static const char* const modes[] = {TR("Windowed"), TR("Borderless window"), TR("Fullscreen")};
         ChoiceRow(TR("Display mode"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
                   nullptr, G::DisplayModeCount, TR("Windowed, borderless window or exclusive fullscreen."), d.display_mode);
+        ResolutionRow();
         CheckRow("VSync", s.vsync, TR("Waits for the monitor: no tearing, a little more input delay."), d.vsync);
         CheckRow("HDR", s.hdr,
                  TR("The game's own HDR10 output, used when HDR is on in Windows display settings. Applies after a restart."), d.hdr);
@@ -895,7 +939,7 @@ void ImageTab() {
                                : TR("With VSync on, the screen's refresh rate must be at least twice the game's frame rate.");
             if (backend_fg_live) {
                 fg_help += ' ';
-                fg_help += TR("With the Vulkan backend it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.");
+                fg_help += TR("With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.");
             }
             Row(TR("Frame generation"));
             ImGui::BeginDisabled(blocked);
@@ -1165,6 +1209,12 @@ void ImageTab() {
         static const int lite_values[] = {0, 1};
         ChoiceRow(TR("Lite shadows"), s.shadow_lite, lite_labels, lite_values, 2,
                   TR("Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. Off is as shipped."), d.shadow_lite, 0);
+        static const char* const stagger_labels[] = {TR("Every frame (default)"), TR("Staggered (faster)")};
+        static const int stagger_values[] = {0, 1};
+        ImGui::BeginDisabled(!BackendRuns()); // only the Arico Engine has it
+        ChoiceRow(TR("Shadow timing"), s.shadow_stagger, stagger_labels, stagger_values, 2,
+                  TR("Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped."), d.shadow_stagger, 0);
+        ImGui::EndDisabled();
         SliderRow(TR("Haze color fringe"), s.haze_fringe, 0, 100, "%d%%",
                   TR("The game's chromatic aberration on the light haze: yellow and blue edges around objects against fog, strongest toward the screen edges. Sharp anti-aliasing (DLAA, DLSS) makes it stand out more. Default 0% gives clean edges; 100% is as shipped."), d.haze_fringe, 100);
         ImGui::EndTable();
@@ -1401,7 +1451,7 @@ void PerformanceTab() {
     if (BackendRuns()) {
         // VKB: why the rows above stay greyed with the Vulkan backend (vkb_device.cpp NoteUnusedRendererSwitches logs the changed ones)
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("%s", TR("Greyed with the Vulkan backend because it has nothing for them to do. GPU readback batch: the graphics card "
+        ImGui::TextDisabled("%s", TR("Greyed with the Arico Engine because it has nothing for them to do. GPU readback batch: the graphics card "
                                      "uses the game's memory in place, so the normal renderer's copying back is not needed; the "
                                      "game's own read-backs wait for the card through the backend's own calls. Texture cleanup after loads, Keep "
                                      "GPU-only textures, Debug: texture cleanup follows the driver: it keeps no texture cache; every texture "
@@ -2234,7 +2284,7 @@ void FunTab() {
 
 int RestartChanges() {
     const auto& s = TlgSettings::Get();
-    return (s.render_resolution != s.startup_render_resolution) + (s.engine_fps != s.startup_engine_fps) +
+    return TlgSettings::ResolutionPending() + (s.engine_fps != s.startup_engine_fps) +
            (s.deferred_readback != s.startup_deferred_readback) + (s.stale_readback != s.startup_stale_readback) +
            (s.hdr != s.startup_hdr) + (s.preset != s.startup_preset);
 }
