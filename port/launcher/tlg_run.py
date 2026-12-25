@@ -236,6 +236,10 @@ DEBUG_FLAGS = (
     ('rdna_wave64', 'TLG_WAVE64_STAGES', '1', None, False),            # PR #173
     ('rdna_sem_spin', 'TLG_SEM_SPIN', '1', None, False),               # PR #174
     ('rdna_submit_draws', 'TLG_SUBMIT_DRAWS', '1024', None, False),    # PR #174, AMD cards only
+    # Steam Deck pair (from @thearturord's Bazzite iGPU work): the Steam Deck entries tick both
+    # (preset_share.DECK_FLAGS). Deck 12-17: fights 21.5 -> 27.5 FPS; a desktop loses FPS with it.
+    ('deck_job_sleep', 'TLG_JOB_BLOCKED_SLEEP', '1', None, False),
+    ('deck_sr2_edge', 'TLG_SR2_EDGE', '1', None, False),               # @thearturord
 )
 DEBUG_LOG_FLAGS = tuple(flag[0] for flag in DEBUG_FLAGS if flag[0].startswith('log_'))
 
@@ -256,7 +260,7 @@ def debug_flags_changed(settings):
 
 
 # The renderer (merge plan M3 (7)): 'default' is this port's renderer; 'vulkan' the engine-to-Vulkan backend
-# (TLG_VKB=1, experimental), which draws from the engine's own render calls. Read at start (restart to switch).
+# (TLG_VKB=1), which draws from the engine's own render calls. Read at start (restart to switch).
 RENDERERS = ('default', 'vulkan')
 
 # Start-up variables of the default renderer only (read by gpu/shadps4/video_core and its settings, never by the backend):
@@ -283,7 +287,7 @@ def backend_on(settings):
     explicit = os.environ.get('TLG_VKB')
     if explicit is not None and explicit != '':
         return explicit != '0'
-    return settings.get('renderer', 'default') == 'vulkan' or ini_renderer() == 'vulkan'
+    return settings.get('renderer', 'vulkan') == 'vulkan' or ini_renderer() == 'vulkan'
 
 
 def tall_ui(settings):
@@ -322,7 +326,7 @@ def their_renderer_flag(name):
 
 
 DEFAULT_SETTINGS = {
-    'renderer': 'default',         # RENDERERS: the default renderer or the engine-to-Vulkan backend (experimental)
+    'renderer': 'vulkan',          # RENDERERS: the Arico Engine (engine-to-Vulkan backend, the default since owner 2026-12-25) or the classic renderer
     'reflex': 'auto',              # NVIDIA Reflex under the backend (TLG_REFLEX): auto (on with DLSS frame generation) | on | boost | off
     # Source tree: the merged game view and the console modules of ~/decomp. Package: the player
     # picks the game folder; libSceNgs2.sprx goes in system_lib/ next to the executable.
@@ -478,6 +482,13 @@ def load_settings():
         if settings.get('frame_rate') == 'unlocked':
             settings['frame_rate'] = '120'
         settings['frame_rate_2026_11'] = True
+    # Once (owner 2026-12-25): the Arico Engine becomes the default renderer, for players who had the old
+    # default stored too (settings.json keeps every key). Nothing else changes: no BACKEND_DEFAULTS, the
+    # other settings stay as they were. The launcher says so once (Launcher.arico_notice); switching back
+    # later stays, as the marker is saved with the next save.
+    if not settings.get('renderer_arico_2026_12'):
+        settings['renderer'] = 'vulkan'
+        settings['renderer_arico_2026_12'] = True
     # The in-game menu may have changed the mouse since: tlg.ini wins for those keys.
     ini = read_ini(user_dir() / 'tlg.ini')
     try:
@@ -493,7 +504,30 @@ def load_settings():
         settings['key_map'] = parse_key_map(ini['key_map'])
     if 'menu_confirm' in ini:
         settings['menu_confirm'] = ini['menu_confirm']
+    take_menu_resolution(settings, ini)
     return settings
+
+
+def take_menu_resolution(settings, ini):
+    """Issue 368: the in-game menu's Resolution row leaves its pick for the next start in tlg.ini
+    (resolution=WxH). It becomes the launcher's own setting here, once, and the line goes: the
+    launcher setting stays the one place the size is kept, so a later change in a launcher (or on
+    RecompLauncher's page) is never overridden by an old pick."""
+    picked = ini.get('resolution')
+    if picked is None:
+        return
+    if picked not in RESOLUTIONS:
+        print(f'tlg.ini resolution={picked}: not a listed size, left out', file=sys.stderr, flush=True)
+    elif settings.get('resolution') != picked:
+        settings['resolution'] = picked
+        try:
+            save_settings(settings)
+        except OSError:
+            return   # keep the line: the next start tries again
+    try:
+        drop_ini_keys(user_dir() / 'tlg.ini', ('resolution',))
+    except OSError:
+        pass
 
 
 def menu_confirm(settings):
@@ -510,7 +544,7 @@ def save_settings(settings):
 # Messages about the player's game folder the Qt launcher can show; none blocks only as a
 # warning in this port (check_game reports missing files and the unbuilt probe).
 TEXT = {}
-WARNINGS = {'old_version', 'fps_unsupported', 'untested_disc'}   # check_game: shown, but Play stays enabled
+WARNINGS = {'old_version', 'game_code', 'fps_unsupported', 'untested_disc'}   # check_game: shown, but Play stays enabled
 
 
 def message(key, **fmt):
@@ -570,10 +604,12 @@ _version_cache = {}
 
 def game_version(game):
     """A check_game warning about eboot.bin, or None when it holds the 1.03 game code the frame
-    rate patches expect (or the folder cannot be read). ('old_version', APP_VER) when param.sfo
-    is older than update 01.03 too; else ('fps_unsupported', ''). The bytes decide, not the
-    file hash: 1.03 dumps of other regions and dump tools differ elsewhere in the file (#87).
-    With either warning the game starts at 30 FPS without the frame rate patches."""
+    rate patches expect (or the folder cannot be read). Not update 01.03's game code (the game
+    itself refuses to start then, src/probe.c require_game_code): ('old_version', APP_VER) when
+    param.sfo is older than update 01.03, else ('game_code', ''). The 1.03 code with changed frame
+    rate bytes (another patch or cheat): ('fps_unsupported', ''), the game starts at 30 FPS. The
+    bytes decide, not the file hash: 1.03 dumps of other regions and dump tools differ elsewhere
+    in the file (#87). Warnings only: a direct start (RecompLauncher) gets the game's own message."""
     try:
         sfo, eboot = game / 'sce_sys' / 'param.sfo', game / 'eboot.bin'
         stamp = (str(game), eboot.stat().st_mtime_ns, eboot.stat().st_size,
@@ -586,8 +622,11 @@ def game_version(game):
     try:
         import tlg_patches
         elf = tlg_patches.read_eboot_elf(game)
-        if not tlg_patches.fps_patches_fit(elf):   # None: unreadable or a broken SELF
+        if not tlg_patches.game_code_fits(elf):   # also None: unreadable or a broken SELF
+            result = ('game_code', '')
+        elif not tlg_patches.fps_patches_fit(elf):
             result = ('fps_unsupported', '')
+        if result and result[0] == 'game_code':
             if sfo.is_file():
                 from prepare import sfo as read_sfo
                 app_ver = str(read_sfo(sfo.read_bytes()).get('APP_VER', ''))
@@ -629,6 +668,16 @@ def update_ini(path, values):
     lines += [f'{k}={v}' for k, v in values.items() if k not in seen]
     path.parent.mkdir(parents=True, exist_ok=True)   # before the game's first run the folder is missing
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def drop_ini_keys(path, keys):
+    """Removes keys from tlg.ini, keeping every other line."""
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding='utf-8').splitlines()
+    kept = [line for line in lines if '=' not in line or line.split('=', 1)[0].strip() not in keys]
+    if len(kept) != len(lines):
+        path.write_text(''.join(line + '\n' for line in kept), encoding='utf-8')
 
 
 # The serial the GPU backend names this game's shader cache after (another region's copy: its
@@ -811,6 +860,9 @@ def prepare(settings, log=print):
     # derived again from the new options; an explicit TLG_RENDER_RESOLUTION still wins.
     for key in os.environ.pop('TLG_DERIVED', '').split(','):
         os.environ.pop(key, None)
+    # A Resolution pick made in game while a launcher window stayed open (its settings were loaded
+    # before the pick) counts for this start too (issue 368).
+    take_menu_resolution(settings, read_ini(user_dir() / 'tlg.ini'))
     game = game_image.files_dir(settings['game_dir'])  # a .zar: its extracted small files
     # The Quality row (tlg.ini): the render size below (DLSS / FSR upscale) or above (supersampling,
     # experimental, with the GPU heap above 4 GiB) the output size.
@@ -907,6 +959,13 @@ def probe_env():
             env['LD_LIBRARY_PATH'] = os.pathsep.join(paths)
         else:
             env.pop('LD_LIBRARY_PATH', None)
+    else:
+        # A dev launcher on Windows (not started from an MSYS2 shell) runs every tlg-probe call,
+        # also --cpu-features, with the toolchain's DLLs (SDL3, FFmpeg, libc++) on PATH; without
+        # them Windows shows a "SDL3.dll was not found" dialog for each call.
+        toolchain = Path(os.environ.get('MSYS2_ROOT', r'C:\msys64')) / 'clang64' / 'bin'
+        if not FROZEN and toolchain.is_dir():
+            env['PATH'] = str(toolchain) + os.pathsep + env.get('PATH', '')
     return env
 
 
@@ -1285,6 +1344,11 @@ def build_env(settings, extra=None):
     # The game renders natively at the patched size: the upscaler stays off (vk_temporal_upscaler).
     if applied_resolution:
         env['TLG_RESOLUTION_PATCH'] = applied_resolution
+    else:
+        # "Apply and restart" inherits the environment: a size patched on the previous launch must
+        # not stay when this one runs at the game's own 1920x1080 (issue 368: the in-game
+        # Resolution row reads the running size from it).
+        env.pop('TLG_RESOLUTION_PATCH', None)
     # The UI canvas (tlg_lua.cpp: where the subtitles go on it).
     if applied_ui_canvas:
         env['TLG_UI_CANVAS'] = applied_ui_canvas
@@ -1382,7 +1446,9 @@ def build_env(settings, extra=None):
 # 8 = the Exit row's own shape per language, a little wider: the disc's cuts off the first letter.
 # 9 = that shape for the language the game runs in only (the English one shows nothing in other
 #     languages, issue #164); the stamp's second word is that language, built again on a change.
-MODELS_VERSION = 10
+# 10 = the ICO horns' new shape and colour.
+# 11 = the horns' colour fade without bands (the picture in the game's tile order).
+MODELS_VERSION = 11
 MOD_MODEL_KEYS = ('mod_horns', 'mod_foxtail')   # the mods that need the models
 
 
@@ -1587,7 +1653,7 @@ def launch(settings, seconds=0, extra_env=None, detached=False, header=()):
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
         out.write((build_info() + '\n').encode('utf-8'))   # always, Advanced logging or not
         if backend_on(settings):
-            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1, experimental)\n')
+            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1)\n')
         out.write(''.join(line + '\n' for line in header).encode('utf-8'))
         if settings.get('debug_logging'):
             out.write(b'Advanced logging: on\n')
@@ -1618,8 +1684,11 @@ def main(argv=None):
         settings['native_audio'] = False
     problems = check_game(settings['game_dir'])
     for kind, detail in problems:
-        print(f'{"Compile primeiro / Build first" if kind == "not_built" else "Faltando / Missing"}: {detail}',
-              file=sys.stderr)
+        label = ('Build first' if kind == 'not_built'
+                 else 'Install update 01.03, the game does not start without it' if kind in ('old_version', 'game_code')
+                 else 'Runs at 30 FPS: eboot.bin was changed by another patch' if kind == 'fps_unsupported'
+                 else 'Warning' if kind in WARNINGS else 'Missing')
+        print(f'{label}: {detail}' if detail else label, file=sys.stderr)
     if blocking(problems):
         return 1
     notes = []

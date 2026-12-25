@@ -36,7 +36,8 @@ constexpr std::pair<const char*, Effect> EffectKeys[] = {
     {"game_sharpen", &Values::game_sharpen}, {"shadow_distance", &Values::shadow_distance},
     {"trico_feathers", &Values::trico_feathers}, {"boy_wind", &Values::boy_wind}, {"tree_wind", &Values::tree_wind},
     {"fog_distance", &Values::fog_distance}, {"haze_fringe", &Values::haze_fringe},
-    {"grass_smooth", &Values::grass_smooth}, {"shadow_lite", &Values::shadow_lite}};
+    {"grass_smooth", &Values::grass_smooth}, {"shadow_lite", &Values::shadow_lite},
+    {"shadow_stagger", &Values::shadow_stagger}};
 
 std::atomic<int>* EffectSetting(Values& v, const std::string& key) {
     for (const auto& [name, member] : EffectKeys)
@@ -325,8 +326,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.arena_release = value.empty() || i != 0;
     } else if (key == "gc_live_budget") {
         v.gc_live_budget = value.empty() || i != 0;
-    } else if (key == "render_resolution") {
-        v.render_resolution = TlgGraphics::ParseResolution(value);
+    } else if (key == "resolution") {
+        v.resolution = TlgGraphics::ParseResolution(value);
     } else if (key == "engine_fps") {
         v.engine_fps = TlgGraphics::ParseEngineFps(i);
     } else if (key == "hdr") {
@@ -574,7 +575,7 @@ void Load() {
         {"TLG_CAS", "cas"},                          {"TLG_COLOR_ADJUST", "color_adjust"},
         {"TLG_HDR", "hdr"},                          {"TLG_FG", "frame_generation"},
         {"TLG_ARENA_RELEASE", "arena_release"},      {"TLG_GC_LIVE_BUDGET", "gc_live_budget"},
-        {"TLG_SHADOW_DISTANCE", "shadow_distance"}, {"TLG_SHADOW_LITE", "shadow_lite"},
+        {"TLG_SHADOW_DISTANCE", "shadow_distance"}, {"TLG_SHADOW_LITE", "shadow_lite"}, {"TLG_SHADOW_STAGGER", "shadow_stagger"},
         {"TLG_SHADOW_SCALE", "shadow_scale"},       {"TLG_ANISO", "aniso"},
         {"TLG_SHADER_PREBUILD", "shader_prebuild"},
     };
@@ -597,7 +598,12 @@ void Load() {
     v.startup_object_motion = v.object_motion;
     v.startup_output_res = v.output_res;
     v.startup_live_resolution = v.live_resolution;
-    v.startup_render_resolution = v.render_resolution;
+    {
+        // The size this launch runs at: the resolution patch the launcher applied (OutputSize).
+        int width = 0, height = 0;
+        OutputSize(width, height);
+        v.startup_resolution = TlgGraphics::ParseResolution(std::to_string(width) + "x" + std::to_string(height));
+    }
     v.startup_engine_fps = v.engine_fps;
     const char* applied = std::getenv("TLG_ENGINE_FPS");
     v.applied_engine_fps = applied && applied[0] ? TlgGraphics::ParseAppliedEngineFps(std::atoi(applied))
@@ -680,11 +686,17 @@ void LeafAoLive(float& strength, float& radius) {
 
 bool GraphicsNeedRestart() {
     const auto& v = Get();
-    return v.render_resolution != v.startup_render_resolution ||
+    return ResolutionPending() ||
            v.engine_fps != v.startup_engine_fps ||
            v.deferred_readback != v.startup_deferred_readback ||
            v.stale_readback != v.startup_stale_readback || v.hdr != v.startup_hdr ||
            QualityNeedsRestart();
+}
+
+bool ResolutionPending() {
+    const auto& v = Get();
+    const int picked = v.resolution;
+    return picked >= 0 && picked != v.startup_resolution;
 }
 
 bool QualityNeedsRestart() {
@@ -978,14 +990,18 @@ void Save() {
     std::fprintf(file,
                  "display_mode=%s\nvsync=%d\nfps_limit=%d\n"
                  "fsr1=%d\nframes_queued=%d\n"
-                 "readback_batch=%d\ntexture_cleanup=%d\nrender_resolution=%s\nengine_fps=%d\nhdr=%d\n"
+                 "readback_batch=%d\ntexture_cleanup=%d\nengine_fps=%d\nhdr=%d\n"
                  "deferred_readback=%d\nstale_readback=%d\nrestart_unconfirmed=%d\n",
                  TlgGraphics::DisplayModeKeys[std::clamp(v.display_mode.load(), 0, 2)].data(),
                  int(v.vsync.load()), v.fps_limit.load(),
                  int(v.fsr1.load()), v.frames_queued.load(),
-                 v.readback_batch.load(), int(v.texture_cleanup.load()), TlgGraphics::Resolutions[std::clamp(v.render_resolution.load(), 0, 5)].data(),
+                 v.readback_batch.load(), int(v.texture_cleanup.load()),
                  v.engine_fps.load(), int(v.hdr.load()), int(v.deferred_readback.load()), int(v.stale_readback.load()),
                  int(v.restart_unconfirmed.load()));
+    // Only a pick for the next start: the launcher takes the line and removes it (issue 368).
+    if (ResolutionPending()) {
+        std::fprintf(file, "resolution=%s\n", TlgGraphics::OutputSizes[v.resolution.load()].data());
+    }
     std::fprintf(file, "frame_generation=%d\n", v.frame_generation.load());
     std::fprintf(file, "audio_device=%s\naudio_surround=%d\n", v.audio_device.Get().c_str(), int(v.audio_surround.load()));
     std::fprintf(file, "trophy_key=%s\ntrophy_popup=%d\n", v.trophy_key.Get().c_str(), int(v.trophy_popup.load()));
@@ -1182,7 +1198,7 @@ int SaveGraphicsPreset(const std::string& name) {
     clean.erase(0, clean.find_first_not_of(' '));
     clean.erase(clean.find_last_not_of(' ') + 1);
     if (clean.empty() || clean == "Stock" || clean == "Recommended" || clean == "Low-end PC" ||
-        clean == "Steam Deck")
+        clean == "Steam Deck" || clean == "Steam Deck FSR 31" || clean == "Steam Deck FSR 4")  // launcher-only entries
         return -1;
     std::error_code error;
     std::filesystem::create_directories(PresetDir(), error);

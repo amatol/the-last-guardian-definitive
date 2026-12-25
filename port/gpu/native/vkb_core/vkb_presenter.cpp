@@ -6,6 +6,7 @@
 #include "native/native_vkb_dlss_glue.h"
 #include "native/native_vkb_aa.h"
 #include "native/vkb_core/vkb_presenter.h"
+#include <array>
 
 #include <cmath>
 #include <cstdio>
@@ -408,6 +409,23 @@ Frame* Presenter::PrepareFrame(const Libraries::VkbVideoOut::BufferAttributeGrou
                 std::snprintf(text, sizeof(text), "CAS on the final picture, %d%% (CAS %d%%)", pct, std::min(pct, 100));
             }
             std::printf("Sharpening: %s\n", text);
+            std::fflush(stdout);
+        }
+        // The picture's settings, one line whenever they change: the Classic Engine's Upscaler / Output resolution / Frame generation lines in one
+        // (log parity for players' reports, owner 2026-12-25)
+        const auto& st = TlgSettings::Get();
+        int render_w = 0, render_h = 0;
+        TlgSettings::StartupRenderSize(render_w, render_h);
+        const int upscaler = st.upscaler.load(), preset = st.preset.load(), fg = TlgSettings::EffectiveFrameGeneration();
+        const bool no_aa = TlgSettings::NoAaChosen();
+        static std::array<int, 7> last_picture{-1, -1, -1, -1, -1, -1, -1};
+        const std::array<int, 7> picture{upscaler, preset, fg, int(no_aa), int(image_size.width), int(image_size.height), render_w * 65536 + render_h};
+        if (picture != last_picture) {
+            last_picture = picture;
+            static constexpr const char* fg_names[] = {"off", "DLSS", "FSR 3.1"};
+            std::printf("Picture: %ux%u on screen, rendered at %dx%d; anti-aliasing %s%s%s; frame generation %s; new engine\n", image_size.width, image_size.height,
+                        render_w, render_h, no_aa ? "off" : TlgSettings::UpscalerName(upscaler), no_aa ? "" : " ", no_aa ? "" : TlgSettings::PresetName(preset),
+                        fg >= 0 && fg < 3 ? fg_names[fg] : "?");
             std::fflush(stdout);
         }
     }
