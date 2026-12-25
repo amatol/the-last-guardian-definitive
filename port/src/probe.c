@@ -2244,8 +2244,9 @@ static uint32_t door_title_count;               /* entries in door_copy[0] */
 static uint64_t door_title_mgr;                 /* the manager of the title screen's Options list */
 static int door_title, door_extending, door_leaving;
 static uint32_t door_hide_pc;
-static float door_row;                          /* the row's place in 1080p pixels (y of its middle) */
-static uint64_t door_last_pick, door_cursor_seen, door_list_seen;
+static float door_row;                          /* TLG_DOOR_LABEL=fixed: the row's height in 1080p pixels */
+static uint64_t door_label_xy;                  /* atomic: the label's place (two floats, x low), the game's own, 1920x1080 layout units */
+static uint64_t door_last_pick, door_cursor_seen, door_list_seen, door_label_seen;
 static int door_from_list, door_show_pending;   /* atomics: the overlay thread closes */
 static _Thread_local int door_own;              /* our own requests pass unfiltered */
 
@@ -2282,6 +2283,33 @@ static int door_has_part(uint64_t mgr, uint32_t key) {
     return 0;
 }
 
+/* cursor: the end of the game's place function for a list row's cursor (0x922f40: out rdi, the row's
+ * part-table entry rsi; the list helper then moves the cursor left by the row picture's width). The
+ * title row is a centred picture, so its cursor would sit mid-screen: it gets the left edge of the
+ * row above (Copyright) and the height half way between that row and the one below (Back). */
+static const uint64_t door_place = 0x922f40, door_place_end = 0x9230f9, door_box = 0xd1d340,
+                      door_box_arg = 0x59ae2d8, door_width_k = 0x14efb48, door_width_c = 0x14efb44;
+typedef ABI void (*DoorPlace)(float *, uint64_t);
+typedef ABI uint64_t (*DoorBox)(uint64_t, uint64_t, uint64_t);
+static uint64_t door_entry(uint64_t mgr, uint32_t key) {
+    const uint64_t parts = *(uint64_t *)(uintptr_t)(mgr + 0x148);
+    const uint32_t n = *(uint32_t *)(uintptr_t)(mgr + 0x150);
+    for (uint32_t i = 0; i < n && n < 4096; i++) {
+        const uint64_t part = *(uint64_t *)(uintptr_t)(parts + i * 48ull + 8);
+        if (part && *(uint32_t *)(uintptr_t)(part + 0x28) == key) return parts + i * 48ull;
+    }
+    return 0;
+}
+/* What the list helper takes off a row's x for the cursor (its picture's width, scaled). */
+static float door_cursor_shift(uint64_t entry) {
+    const float c = *(const float *)(image + door_width_c);
+    const uint64_t model = *(uint64_t *)(uintptr_t)(entry + 0x20);
+    if (!model) return c;
+    const uint64_t box = ((DoorBox)(image + door_box))(model, *(uint64_t *)(image + door_box_arg), 0);
+    if (!box) return c;
+    return (*(float *)(uintptr_t)(box + 0x160) - *(float *)(uintptr_t)(box + 0x150)) *
+           *(const float *)(image + door_width_k) + c;
+}
 static ABI uintptr_t door_list(uint64_t list_var, uint64_t count_var, uint64_t mgr) {
     const uint64_t list = *(uint64_t *)(uintptr_t)list_var;
     const uint32_t count = *(uint32_t *)(uintptr_t)count_var;
@@ -2318,6 +2346,25 @@ static ABI uintptr_t door_list(uint64_t list_var, uint64_t count_var, uint64_t m
     door_title = which == 0;
     if (door_title) { door_title_count = count + 1; door_title_mgr = mgr; }
     door_row = row[which];
+    /* The label goes where the game puts the row (issue 346): its place function (for the title row
+     * corrected by door_cursor) gives the cursor's spot after the list helper's shift, and the other
+     * rows' text starts the game's gap (door_width_c) right of their cursor. These are 1920x1080
+     * layout units on every screen shape and with both renderers; the overlay maps them onto the
+     * interface's area. Until the game has the row's picture and a place for it, the label waits
+     * (door_label_seen stays old), as it waits for the cursor and the list below. For the title row the
+     * place function runs door_cursor, which needs door_title_mgr and door_copy[0]: both are set above. */
+    const uint64_t pc_entry = door_entry(mgr, pc);
+    if (pc_entry && *(uint64_t *)(uintptr_t)(pc_entry + 0x20)) {
+        float at[2] = {0.0f, 0.0f};
+        ((DoorPlace)(image + door_place))(at, pc_entry);
+        if (at[0] > 0.0f && at[1] > 0.0f) {
+            const float xy[2] = {at[0] - door_cursor_shift(pc_entry) + *(const float *)(image + door_width_c), at[1]};
+            uint64_t packed;
+            memcpy(&packed, xy, sizeof packed);
+            __atomic_store_n(&door_label_xy, packed, __ATOMIC_RELAXED);
+            __atomic_store_n(&door_label_seen, now, __ATOMIC_RELEASE);
+        }
+    }
     *(uint64_t *)(uintptr_t)list_var = (uint64_t)(uintptr_t)copy;
     *(uint32_t *)(uintptr_t)count_var = count + 1;
     if (!door_extending) {
@@ -2378,33 +2425,6 @@ static ABI uintptr_t door_request(uint64_t mgr, uint32_t part, uint32_t request)
     return door_tail[DOOR_REQUEST];
 }
 
-/* cursor: the end of the game's place function for a list row's cursor (0x922f40: out rdi, the row's
- * part-table entry rsi; the list helper then moves the cursor left by the row picture's width). The
- * title row is a centred picture, so its cursor would sit mid-screen: it gets the left edge of the
- * row above (Copyright) and the height half way between that row and the one below (Back). */
-static const uint64_t door_place = 0x922f40, door_place_end = 0x9230f9, door_box = 0xd1d340,
-                      door_box_arg = 0x59ae2d8, door_width_k = 0x14efb48, door_width_c = 0x14efb44;
-typedef ABI void (*DoorPlace)(float *, uint64_t);
-typedef ABI uint64_t (*DoorBox)(uint64_t, uint64_t, uint64_t);
-static uint64_t door_entry(uint64_t mgr, uint32_t key) {
-    const uint64_t parts = *(uint64_t *)(uintptr_t)(mgr + 0x148);
-    const uint32_t n = *(uint32_t *)(uintptr_t)(mgr + 0x150);
-    for (uint32_t i = 0; i < n && n < 4096; i++) {
-        const uint64_t part = *(uint64_t *)(uintptr_t)(parts + i * 48ull + 8);
-        if (part && *(uint32_t *)(uintptr_t)(part + 0x28) == key) return parts + i * 48ull;
-    }
-    return 0;
-}
-/* What the list helper takes off a row's x for the cursor (its picture's width, scaled). */
-static float door_cursor_shift(uint64_t entry) {
-    const float c = *(const float *)(image + door_width_c);
-    const uint64_t model = *(uint64_t *)(uintptr_t)(entry + 0x20);
-    if (!model) return c;
-    const uint64_t box = ((DoorBox)(image + door_box))(model, *(uint64_t *)(image + door_box_arg), 0);
-    if (!box) return c;
-    return (*(float *)(uintptr_t)(box + 0x160) - *(float *)(uintptr_t)(box + 0x150)) *
-           *(const float *)(image + door_width_k) + c;
-}
 /* Exit row (issue #164, asked for by @TruePCgamer): an "Exit game" row under Back in the game's own
  * pause menu, drawn by the game itself: the part PauseMenu_EXITGAME (the disc's own SYS_EXITGAME
  * picture, in the player's language) and its question PauseMenu_EXITGAME_Q (SYS_QS_EXITGAME), both
@@ -2544,13 +2564,32 @@ void tlg_door_menu_gone(void) {
     __atomic_store_n(&door_show_pending, 0, __ATOMIC_RELEASE);
     door_extending = 0;
 }
-/* The row's text place while its list is on screen: 1080p pixels (left edge, middle). */
+/* The row's text place while its list is on screen, in the game's 1920x1080 layout units (left edge,
+ * middle): the game's own place of the row (door_list). TLG_DOOR_LABEL=fixed: the place before issue
+ * 346, numbers measured at 3840x1600 (x 199 and the fixed row heights), drawn with a height-only scale. */
+static int tlg_door_label_fixed(void) {
+    static int fixed = -1;
+    if (fixed < 0) {
+        const char *mode = getenv("TLG_DOOR_LABEL");
+        fixed = mode && !strcmp(mode, "fixed");
+    }
+    return fixed;
+}
 int tlg_door_label(float *x, float *y, int *title) {
     const uint64_t now = host_ticks_ms();
     if (!door_extending || __atomic_load_n(&door_from_list, __ATOMIC_ACQUIRE) || now - door_cursor_seen > 150 ||
         now - door_list_seen > 150)
         return 0;
-    *x = 199.0f; *y = door_row; /* the other rows' text starts at 199 (measured at 3840x1600) */ *title = door_title;
+    if (tlg_door_label_fixed()) {
+        *x = 199.0f; *y = door_row;
+    } else {
+        if (now - __atomic_load_n(&door_label_seen, __ATOMIC_ACQUIRE) > 150) return 0;
+        const uint64_t packed = __atomic_load_n(&door_label_xy, __ATOMIC_RELAXED);
+        float xy[2];
+        memcpy(xy, &packed, sizeof xy);
+        *x = xy[0]; *y = xy[1];
+    }
+    *title = door_title;
     return 1;
 }
 

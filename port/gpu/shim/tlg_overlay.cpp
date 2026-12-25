@@ -54,12 +54,6 @@ asm(".section .rdata,\"dr\"\n"
     ".incbin \"" TLG_FONT_PATH "\"\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".text\n");
 #else
 asm(".section .rodata\n"
@@ -71,21 +65,10 @@ asm(".section .rodata\n"
     ".hidden tlg_font_ttf_end\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".hidden tlg_font_bold_ttf\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".hidden tlg_font_bold_ttf_end\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".previous\n");
 #endif
 extern "C" const unsigned char tlg_font_ttf[];
 extern "C" const unsigned char tlg_font_ttf_end[];
-// DejaVu Sans Bold: the "PC Settings" row in the game's own Options menu.
-extern "C" const unsigned char tlg_font_bold_ttf[];
-extern "C" const unsigned char tlg_font_bold_ttf_end[];
 
 namespace Core::Vkb::Aa {
 bool PicturePart(char part); // VKB: native_vkb_aa.h (not included here: it brings the backend's own Vulkan headers)
@@ -104,7 +87,7 @@ bool initialized = false;
 VkFormat overlay_color_format = VK_FORMAT_UNDEFINED; // the colour format the overlay's pipeline draws into (imgui_mutex)
 [[maybe_unused]] bool cjk_font_merged = false; // a system font with Japanese characters is in the menu font
 std::atomic<bool> menu_open{false};
-ImFont* door_font = nullptr; // DejaVu Sans Bold, for the PC Settings row in the game's Options menu
+ImFont* door_font = nullptr; // DejaVu Sans (regular, owner 12-26), for the PC Settings row in the game's Options menu
 // tlg: the Fun move bar (F12): Trico's working moves as icons; the mouse goes to it while it is up.
 std::atomic<bool> move_bar_open{false};
 ImTextureData* move_icons = nullptr; // TlgFunIcons atlas, made on first use (present thread)
@@ -3452,8 +3435,45 @@ std::string GamePhotoButtons(bool xbox) {
 
 /// tlg: while the game's pause menu is open: the shortcuts with the player's own buttons, as a
 /// two-column list (buttons | action) like the photo mode help.
-// The PC Settings row's text, at its place in the game's Options list (the game's menus are drawn
-// 1920x1080, scaled to the picture height and centred).
+// Where the game's 2D interface lands in the window (issue 346). The game places its menu rows in
+// 1920x1080 layout units spread over its whole interface canvas (measured on this box with both
+// renderers, issue 346: the Options rows' text starts at layout x 147.5, 7.7% of the width, on 16:9 and
+// 16:10; the 21:9 number the label used before, 199, is the same share of a 2592-wide canvas), and its
+// height is a share of the canvas height the same way. The canvas covers:
+// - the picture, not the window (letterbox bars when the window has another shape than the render
+//   resolution, public issue 151; both presenters report it with SetPicture): with both renderers on
+//   16:9 and wider screens, and with the new engine on taller ones (the game's own taller canvas,
+//   TLG_UI_CANVAS; with TLG_VKB_UI_CANVAS=0 the 1920x1080 interface stretched over the picture);
+// - with the normal renderer on screens taller than 16:9 (16:10, the Steam Deck): the largest 16:9
+//   area in the middle of the picture, where its rasterizer boxes the interface (vk_rasterizer.cpp,
+//   with the same test for "taller").
+struct InterfaceArea {
+    float x, y, w, h;
+};
+bool NewEngine() {
+    static const bool on = [] {
+        const char* vkb = std::getenv("TLG_VKB");
+        return vkb && vkb[0] == '1';
+    }();
+    return on;
+}
+InterfaceArea GameInterfaceArea() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const bool picture = picture_w > 0.0f && picture_h > 0.0f;
+    InterfaceArea area{viewport->Pos.x + (picture ? picture_x : 0.0f), viewport->Pos.y + (picture ? picture_y : 0.0f),
+                       picture ? picture_w : viewport->Size.x, picture ? picture_h : viewport->Size.y};
+    if (!NewEngine() && area.w * 9.0f < area.h * 16.0f - 16.0f) {
+        const float box_h = area.w * 9.0f / 16.0f;
+        area.y += (area.h - box_h) * 0.5f;
+        area.h = box_h;
+    }
+    return area;
+}
+
+// The PC Settings row's text, at the game's own place of the row in its Options list (tlg_door_label,
+// layout units), mapped like the rest of the game's interface (GameInterfaceArea). The letters keep
+// their shape: their size follows the canvas's smaller scale, as the game's own letters do.
+// TLG_DOOR_LABEL=fixed: the place before issue 346 (fixed numbers, picture height scale).
 bool DoorLabelOn() {
     float x, y;
     int title;
@@ -3465,20 +3485,26 @@ void DoorLabel() {
     if (menu_open || !tlg_door_label(&x, &y, &title)) {
         return;
     }
-    // The game's menus are scaled to the picture height and stay at the left edge on wide screens
-    // (seen at 3840x1600, user 2026-12-06), so no centring. The picture, not the window: with
-    // letterbox bars (a window of another shape than the render resolution, issue #151) the
-    // menus sit inside the picture.
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const bool picture = picture_w > 0.0f && picture_h > 0.0f;
-    const float top = viewport->Pos.y + (picture ? picture_y : 0.0f);
-    const float left = viewport->Pos.x + (picture ? picture_x : 0.0f);
-    const float k = (picture ? picture_h : viewport->Size.y) / 1080.0f;
+    static const bool fixed = [] {
+        const char* mode = std::getenv("TLG_DOOR_LABEL");
+        return mode && std::strcmp(mode, "fixed") == 0;
+    }();
+    InterfaceArea area = GameInterfaceArea();
+    if (fixed) {
+        // Before issue 346: the menus taken as scaled to the picture height from its left edge; the
+        // new engine did not report the picture (the whole window).
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        const bool picture = picture_w > 0.0f && picture_h > 0.0f && !NewEngine();
+        area = {viewport->Pos.x + (picture ? picture_x : 0.0f), viewport->Pos.y + (picture ? picture_y : 0.0f), 0.0f,
+                picture ? picture_h : viewport->Size.y};
+        area.w = area.h * 1920.0f / 1080.0f;
+    }
+    const float k = std::min(area.w / 1920.0f, area.h / 1080.0f);
     const float size = 30.0f * k;
     const char* text = TR("PC Settings");
     ImDrawList* draw = ImGui::GetForegroundDrawList();
-    const ImVec2 at(left + x * k, top + y * k - size * 0.5f);
-    // Like the game's rows: bold white letters with a dark rim and one soft drop shadow.
+    const ImVec2 at(area.x + x * area.w / 1920.0f, area.y + y * area.h / 1080.0f - size * 0.5f);
+    // Like the game's rows: white letters (regular weight, owner 12-26) with a dark rim and one soft drop shadow.
     ImFont* font = door_font ? door_font : ImGui::GetFont();
     draw->AddText(font, size, ImVec2(at.x + 1.5f * k, at.y + 2.0f * k), IM_COL32(0, 0, 0, 140), text);
     // The rim: the text drawn dark in two rings of 16 steps around the letters (the game's rim is thick).
@@ -3643,12 +3669,12 @@ static bool InitImGui(const Device& device, vk::Format format, u32 image_count) 
             if (io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config)) {
                 std::fprintf(stderr, "[tlg] language pack font: %s (face %d)\n", extra.path.c_str(), extra.face);
                 merged = true;
-                // The bold font of the PC Settings row, with the same language pack font merged in.
-                ImFontConfig bold_config;
-                bold_config.FontDataOwnedByAtlas = false;
-                door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                           int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                           &bold_config);
+                // The PC Settings row font, with the same language pack font merged in.
+                ImFontConfig font_config;
+                font_config.FontDataOwnedByAtlas = false;
+                door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
+                                                           int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
+                                                           &font_config);
                 if (door_font) {
                     io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config);
                 }
@@ -3660,11 +3686,11 @@ static bool InitImGui(const Device& device, vk::Format format, u32 image_count) 
             std::fprintf(stderr, "[tlg] language pack font: none found, set TLG_LANG_FONT=<font file>\n");
         }
         if (!door_font) {
-            ImFontConfig bold_config;
-            bold_config.FontDataOwnedByAtlas = false;
-            door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                       int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                       &bold_config);
+            ImFontConfig font_config;
+            font_config.FontDataOwnedByAtlas = false;
+            door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
+                                                       int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
+                                                       &font_config);
         }
     }
 
