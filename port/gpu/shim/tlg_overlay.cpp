@@ -20,7 +20,6 @@
 
 #include <SDL3/SDL.h>
 #include "tlg_settings.h"
-#include "tlg_toggles.h"
 #include "native/native_vkb.h" // VKB: Core::Vkb::On (their settings greyed under the backend)
 #include "native/native_vkb_postfx.h" // VKB: the backend's SMAA 1x and CAS switches (those rows stay usable)
 #include "tlg_lab.h"
@@ -55,12 +54,6 @@ asm(".section .rdata,\"dr\"\n"
     ".incbin \"" TLG_FONT_PATH "\"\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".text\n");
 #else
 asm(".section .rodata\n"
@@ -72,21 +65,10 @@ asm(".section .rodata\n"
     ".hidden tlg_font_ttf_end\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".hidden tlg_font_bold_ttf\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".hidden tlg_font_bold_ttf_end\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".previous\n");
 #endif
 extern "C" const unsigned char tlg_font_ttf[];
 extern "C" const unsigned char tlg_font_ttf_end[];
-// DejaVu Sans Bold: the "PC Settings" row in the game's own Options menu.
-extern "C" const unsigned char tlg_font_bold_ttf[];
-extern "C" const unsigned char tlg_font_bold_ttf_end[];
 
 namespace Core::Vkb::Aa {
 bool PicturePart(char part); // VKB: native_vkb_aa.h (not included here: it brings the backend's own Vulkan headers)
@@ -106,7 +88,6 @@ VkFormat overlay_color_format = VK_FORMAT_UNDEFINED; // the colour format the ov
 [[maybe_unused]] bool cjk_font_merged = false; // a system font with Japanese characters is in the menu font
 std::atomic<bool> menu_open{false};
 ImFont* door_font = nullptr; // DejaVu Sans (regular, owner 12-26), for the PC Settings row in the game's Options menu
-ImFont* door_font_bold = nullptr; // DejaVu Sans Bold, the same row's old look (toggle DoorLabelBold, test)
 // tlg: the Fun move bar (F12): Trico's working moves as icons; the mouse goes to it while it is up.
 std::atomic<bool> move_bar_open{false};
 ImTextureData* move_icons = nullptr; // TlgFunIcons atlas, made on first use (present thread)
@@ -3472,9 +3453,7 @@ void DoorLabel() {
     ImDrawList* draw = ImGui::GetForegroundDrawList();
     const ImVec2 at(area.x + x * area.w / 1920.0f, area.y + y * area.h / 1080.0f - size * 0.5f);
     // Like the game's rows: white letters (regular weight, owner 12-26) with a dark rim and one soft drop shadow.
-    ImFont* font = TlgToggle::Disabled2(TlgToggle::DoorLabelBold) && door_font_bold ? door_font_bold
-                   : door_font                                                       ? door_font
-                                                                                     : ImGui::GetFont();
+    ImFont* font = door_font ? door_font : ImGui::GetFont();
     draw->AddText(font, size, ImVec2(at.x + 1.5f * k, at.y + 2.0f * k), IM_COL32(0, 0, 0, 140), text);
     // The rim: the text drawn dark in two rings of 16 steps around the letters (the game's rim is thick).
     for (const float r : {1.75f * k, 3.75f * k}) {
@@ -3624,7 +3603,6 @@ static bool InitImGui(const Device& device, vk::Format format, u32 image_count) 
     // system font is merged in (ImGui 1.92 loads the characters it draws on demand). Without
     // such a pack too, for the Japanese title in the menu's heading (a Japanese font first).
     door_font = nullptr;
-    door_font_bold = nullptr;
     {
         bool merged = false;
         for (const auto& extra : TlgLang::ExtraFontCandidates()) {
@@ -3640,18 +3618,12 @@ static bool InitImGui(const Device& device, vk::Format format, u32 image_count) 
                 std::fprintf(stderr, "[tlg] language pack font: %s (face %d)\n", extra.path.c_str(), extra.face);
                 merged = true;
                 // The PC Settings row font, with the same language pack font merged in.
-                ImFontConfig bold_config;
-                bold_config.FontDataOwnedByAtlas = false;
+                ImFontConfig font_config;
+                font_config.FontDataOwnedByAtlas = false;
                 door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
                                                            int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
-                                                           &bold_config);
+                                                           &font_config);
                 if (door_font) {
-                    io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config);
-                }
-                door_font_bold = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                                int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                                &bold_config);
-                if (door_font_bold) {
                     io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config);
                 }
                 break;
@@ -3662,14 +3634,11 @@ static bool InitImGui(const Device& device, vk::Format format, u32 image_count) 
             std::fprintf(stderr, "[tlg] language pack font: none found, set TLG_LANG_FONT=<font file>\n");
         }
         if (!door_font) {
-            ImFontConfig bold_config;
-            bold_config.FontDataOwnedByAtlas = false;
+            ImFontConfig font_config;
+            font_config.FontDataOwnedByAtlas = false;
             door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
                                                        int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
-                                                       &bold_config);
-            door_font_bold = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                            int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                            &bold_config);
+                                                       &font_config);
         }
     }
 
