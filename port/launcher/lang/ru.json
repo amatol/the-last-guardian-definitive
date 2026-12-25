@@ -1019,7 +1019,7 @@
     "Low-end PC": "Слабый ПК",
     "Graphics preset": "Графический пресет",
     "Custom": "Свой",
-    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Переключает все настройки на этой вкладке и пак текстур разом, на лету. «Стандарт» — игра в исходном виде; «Рекомендуемый» — по умолчанию; «Слабый ПК» — «Стандарт» с дальностью теней 50% и облегчёнными тенями, для старых или слабых ПК. Ваши собственные пресеты — это файлы в папке пресетов, они также есть в лаунчере.",
+    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Переключает все настройки на этой вкладке и пак текстур разом, на лету. «Стандарт» — игра в исходном виде; «Рекомендуемый» — по умолчанию; «Слабый ПК» — «Стандарт» с дальностью теней 50%, облегчёнными тенями и картами теней 1024 (новый движок), для старых или слабых ПК. Ваши собственные пресеты — это файлы в папке пресетов, они также есть в лаунчере.",
     "Save as preset": "Сохранить как пресет",
     "Save": "Сохранить",
     "Delete": "Удалить",
