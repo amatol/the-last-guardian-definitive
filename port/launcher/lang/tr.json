@@ -577,7 +577,6 @@
     "launcher.disc_check_copy": "Kopyala",
     "launcher.disc_check_copied": "Kopyalandı: GitHub sorununuza veya mesajınıza yapıştırın.",
     "launcher.disc_check_open": "Dosyayı aç",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Gölge zamanlaması: uzak gölgeler daha seyrek",
     "launcher.shadow_stagger_hint": "Yalnızca Arico Engine. Uzak gölge haritalarını daha seyrek yeniden çizer: en yakını her karede, sonraki her 2. karede, uzaklar her 3. karede. Steam Deck'te birkaç FPS fazla; uzak gölgeler hareketli nesnelerin bir kare gerisinde kalabilir. Kapalı, oyunun orijinal hâlidir.",

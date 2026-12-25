@@ -571,7 +571,6 @@
     "launcher.disc_check_copy": "复制",
     "launcher.disc_check_copied": "已复制：请粘贴到你的 GitHub issue 或消息中。",
     "launcher.disc_check_open": "打开文件",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "阴影时序：远处阴影更新更少",
     "launcher.shadow_stagger_hint": "仅限 Arico Engine。减少远处阴影贴图的重绘：最近的每帧重绘，下一级每 2 帧，远处的每 3 帧。在 Steam Deck 上多几 FPS；远处阴影可能比移动物体慢一帧。关闭即为原版效果。",

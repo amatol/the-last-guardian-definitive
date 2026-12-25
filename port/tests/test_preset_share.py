@@ -236,11 +236,11 @@ class ValidationTests(Base):
         ini = {'upscaler': 'dlss', 'aa_row': '1', 'preset': '2'}
         preset_share.remember_before_deck(settings, ini)
         settings.update(preset_share.DECK_SETTINGS)
-        ini.update(preset_share.DECK_FSR3_INI)
+        ini.update({**preset_share.DECK_FSR4_INI, 'upscaler': 'fsr3'})  # the old FSR 3.1 entry
         preset_share.deck_flags_on(settings)
         preset_share.remember_before_deck(settings, ini)  # the Deck twice keeps the first values
         ini.update(preset_share.DECK_FSR4_INI)
-        preset_share.remember_before_deck(settings, ini)  # and so does the other Deck entry
+        preset_share.remember_before_deck(settings, ini)  # and so does the FSR 4 entry after it
         new_settings, new_ini = preset_share.leave_deck(settings, ini, defaults)
         self.assertEqual(new_settings, {'resolution': '2560x1440', 'frame_rate': '60', 'renderer': 'default'})
         self.assertEqual(settings['debug_flags'], {'deck_sr2_edge': False})  # the Deck pair as it was before

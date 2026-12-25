@@ -80,7 +80,6 @@ DECK_DEFAULTS = {'display_mode': 'Fullscreen'}
 DECK_FLAGS = ('deck_job_sleep', 'deck_sr2_edge')
 DECK_LOOK = {**GAME_LOWEND, 'motion_blur': '0', 'shadow_stagger': '1', 'aa_row': '1', 'preset': '1',
              'dlaa': '1', 'frame_generation': '0'}
-DECK_FSR3_INI = {**DECK_LOOK, 'upscaler': 'fsr3'}
 DECK_FSR4_INI = {**DECK_LOOK, 'upscaler': 'fsr4'}
 DECK_INI = DECK_FSR4_INI  # older callers: the default Deck entry
 
@@ -91,6 +90,8 @@ DECK_INI = DECK_FSR4_INI  # older callers: the default Deck entry
 # (an older launcher). Without that the Deck's 1280x800 at 30 FPS stayed and the list showed the
 # Deck again.
 DECK_EXTRA_INI = {k: v for k, v in DECK_FSR4_INI.items() if GAME_LOWEND.get(k) != v and k != 'upscaler'}
+# fsr3: the Steam Deck FSR 3.1 entry, removed 2026-12-26 (owner: FSR 4 is the way to play on the Deck).
+# A setup made with it still counts as a Deck setup, so picking another preset puts things back.
 DECK_UPSCALERS = ('fsr3', 'fsr4')
 DECK_LEAVE_INI = {'upscaler': 'dlss', 'aa_row': '1', 'preset': '0', 'frame_generation': '0'}
 BEFORE_DECK = 'before_deck'  # launcher settings key: {'settings': {...}, 'ini': {...}, 'flags': {...}}
@@ -139,16 +140,17 @@ def leave_deck(settings, ini, defaults):
     return new_settings, new_ini
 
 
-DECK_NAMES = ('Steam Deck FSR 3.1', 'Steam Deck FSR 4')
-DECK_NAME = DECK_NAMES[1]
-DECK_INDEX = 3  # the first Deck entry's place in launcher_presets, after Stock, Recommended and Low-end PC
-DECK_INDEXES = (DECK_INDEX, DECK_INDEX + 1)
+DECK_NAMES = ('Steam Deck FSR 4',)
+DECK_NAME = DECK_NAMES[0]
+OLD_DECK_NAMES = ('Steam Deck FSR 3.1',)  # removed 2026-12-26; stays reserved
+DECK_INDEX = 3  # the Deck entry's place in launcher_presets, after Stock, Recommended and Low-end PC
+DECK_INDEXES = (DECK_INDEX,)
 
 
 def launcher_presets(folder):
-    """game_presets with the two Steam Deck entries (launcher-only) after the three built-in ones."""
+    """game_presets with the Steam Deck entry (launcher-only) after the three built-in ones."""
     result = game_presets(folder)
-    result[DECK_INDEX:DECK_INDEX] = [(DECK_NAMES[0], DECK_FSR3_INI), (DECK_NAMES[1], DECK_FSR4_INI)]
+    result[DECK_INDEX:DECK_INDEX] = [(DECK_NAME, DECK_FSR4_INI)]
     return result
 
 
@@ -189,7 +191,7 @@ def save_game_preset(folder, name, ini):
     defaults), as the in-game menu's "Save as preset" does (tlg_settings.cpp SaveGraphicsPreset).
     Returns the name as saved, or None when nothing is left of it or it is a built-in preset."""
     clean = ''.join(c for c in name if c.isascii() and (c.isalnum() or c in ' -_')).strip()
-    reserved = ('Stock', 'Recommended', LOWEND_NAME, 'Steam Deck', *(n.replace('.', '') for n in DECK_NAMES))
+    reserved = ('Stock', 'Recommended', LOWEND_NAME, 'Steam Deck', *(n.replace('.', '') for n in (*DECK_NAMES, *OLD_DECK_NAMES)))
     if not clean or clean in reserved:
         return None
     folder = Path(folder)

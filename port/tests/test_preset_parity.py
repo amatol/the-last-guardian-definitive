@@ -82,11 +82,10 @@ class DeckPreset(unittest.TestCase):
         self.assertIn(preset_share.DECK_SETTINGS['frame_rate'], tlg_run.FRAME_RATES)
 
     def test_look_is_lowend_with_ao_and_far_landscape(self):
-        for ini in (preset_share.DECK_FSR3_INI, preset_share.DECK_FSR4_INI):
+        for ini in (preset_share.DECK_FSR4_INI,):
             look = {k: v for k, v in preset_share.GAME_LOWEND.items() if k not in ('motion_blur', 'dlaa', 'shadow_stagger')}
             self.assertTrue(preset_share.game_preset_matches(ini, look))
             self.assertEqual(ini['ssao'], '100')
-        self.assertEqual(preset_share.DECK_FSR3_INI['upscaler'], 'fsr3')
         self.assertEqual(preset_share.DECK_FSR4_INI['upscaler'], 'fsr4')
 
     def test_deck_runs_the_arico_engine(self):
@@ -100,22 +99,24 @@ class DeckPreset(unittest.TestCase):
             self.assertFalse(names[name][4])  # off by default
 
     def test_deck_names_reserved_in_game_too(self):
-        for name in preset_share.DECK_NAMES:
+        for name in (*preset_share.DECK_NAMES, *preset_share.OLD_DECK_NAMES):
             self.assertIn('"' + name.replace('.', '') + '"', CPP)
 
     def test_shown_in_the_list(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             presets = preset_share.launcher_presets(folder)
-            for name in preset_share.DECK_NAMES:
+            for name in (*preset_share.DECK_NAMES, *preset_share.OLD_DECK_NAMES):
                 self.assertIsNone(preset_share.save_game_preset(folder, name, {}))
             self.assertIsNone(preset_share.save_game_preset(folder, preset_share.LOWEND_NAME, {}))
         self.assertEqual([presets[i][0] for i in preset_share.DECK_INDEXES], list(preset_share.DECK_NAMES))
         self.assertEqual(presets[2][0], preset_share.LOWEND_NAME)
         deck, other = preset_share.DECK_SETTINGS, {'resolution': '1920x1080', 'frame_rate': '60'}
         # With the Deck's screen settings the list shows the Deck entry, without them none.
-        fsr3, fsr4 = preset_share.DECK_INDEXES
-        self.assertEqual(preset_share.current_preset(presets, preset_share.DECK_FSR3_INI, deck), fsr3)
+        fsr4, = preset_share.DECK_INDEXES
+        self.assertEqual(len(presets), 4)  # one Deck entry (FSR 3.1 removed 2026-12-26)
+        old_fsr3 = {**preset_share.DECK_FSR4_INI, 'upscaler': 'fsr3'}
+        self.assertEqual(preset_share.current_preset(presets, old_fsr3, deck), -1)  # custom: pick the Deck entry again
         self.assertEqual(preset_share.current_preset(presets, preset_share.DECK_FSR4_INI, deck), fsr4)
         self.assertEqual(preset_share.current_preset(presets, preset_share.DECK_FSR4_INI, other), -1)
         self.assertEqual(preset_share.current_preset(presets, preset_share.GAME_LOWEND, other), 2)

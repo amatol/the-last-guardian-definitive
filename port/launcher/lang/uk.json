@@ -577,7 +577,6 @@
     "launcher.disc_check_copy": "Копіювати",
     "launcher.disc_check_copied": "Скопійовано: вставте це у свій запит на GitHub або повідомлення.",
     "launcher.disc_check_open": "Відкрити файл",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Таймінг тіней: далекі тіні рідше",
     "launcher.shadow_stagger_hint": "Лише Arico Engine. Рідше перемальовує далекі карти тіней: найближчу щокадру, наступну кожен 2-й кадр, далекі кожен 3-й. Трохи більше FPS на Steam Deck; далекі тіні можуть відставати від рухомих об'єктів на кадр. Вимкнено — як в оригіналі.",

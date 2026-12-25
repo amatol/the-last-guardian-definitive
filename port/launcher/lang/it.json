@@ -577,7 +577,6 @@
     "launcher.disc_check_copy": "Copia",
     "launcher.disc_check_copied": "Copiato: incollalo nella tua issue su GitHub o nel messaggio.",
     "launcher.disc_check_open": "Apri file",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Tempistica ombre: ombre lontane meno spesso",
     "launcher.shadow_stagger_hint": "Solo Arico Engine. Ridisegna meno spesso le mappe d'ombra lontane: la più vicina a ogni frame, la successiva ogni 2 frame, quelle lontane ogni 3. Qualche FPS in più su Steam Deck; le ombre lontane possono restare un frame indietro rispetto agli oggetti in movimento. Disattivato è come il gioco originale.",

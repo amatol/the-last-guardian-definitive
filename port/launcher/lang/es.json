@@ -571,7 +571,6 @@
     "launcher.disc_check_copy": "Copiar",
     "launcher.disc_check_copied": "Copiado: pégalo en tu issue de GitHub o en tu mensaje.",
     "launcher.disc_check_open": "Abrir archivo",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Ritmo de sombras: sombras lejanas con menos frecuencia",
     "launcher.shadow_stagger_hint": "Solo Arico Engine. Redibuja los mapas de sombras lejanos con menos frecuencia: el más cercano en cada fotograma, el siguiente cada 2 fotogramas y los lejanos cada 3. Unos FPS más en Steam Deck; las sombras lejanas pueden ir un fotograma por detrás de los objetos en movimiento. Desactivado es como venía de fábrica.",
