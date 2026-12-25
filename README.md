@@ -47,8 +47,9 @@ No game files are included. You need your own copy, dumped from your own PS4.
   @thearturord that skips the PS4 emulation layer. Faster on every PC (60% on a Steam Deck in the
   heaviest scenes), the game as designed at high frame rates, and built for the future, with ray tracing and
   more within reach.
-  It is the default renderer: the game starts with it. If something looks wrong, switch back under
-  *Renderer* on the launcher's Video page.
+  It is the default renderer: the game starts with it. If something looks wrong, switch back to the
+  *Classic Engine (maintenance mode)* under *Renderer* on the launcher's Video page. The Classic Engine
+  still gets fixes, but no new features.
 - **[Photo mode](#photo-mode):** freeze the world, fly a free camera anywhere and save lossless
   PNG screenshots at full render resolution.
 - **[Free camera, live world](#photo-mode):** unfreeze the world and keep the free camera. Watch

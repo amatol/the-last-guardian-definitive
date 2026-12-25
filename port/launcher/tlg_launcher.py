@@ -223,14 +223,14 @@ TEXT = {
     'vsync': 'VSync',
     'gpu': 'Graphics card',
     'renderer': 'Renderer',
-    'renderer_default': 'Default',
+    'renderer_default': 'Classic Engine (maintenance mode)',
     'renderer_vulkan': 'Arico Engine (new)',
     'arico_notice_title': 'Arico Engine',
     'arico_notice': ('The game now starts with the Arico Engine, a new renderer. Your other settings stay as they were.\n\n'
                      'If something looks wrong or runs badly, you can switch back at any time: {video} page, '
                      '{renderer}: {default}. Please report the problem with the log, so it can be fixed.'),
-    'renderer_hint': ('Default: the renderer with every graphics option, which replays the PS4\'s graphics work on your '
-                      'graphics card.\n\nArico Engine (the default): a new engine that draws straight '
+    'renderer_hint': ('Classic Engine (maintenance mode): the renderer with every graphics option, which replays the PS4\'s '
+                      'graphics work on your graphics card. It still gets fixes, but no new features.\n\nArico Engine (the default): a new engine that draws straight '
                       'from the game\'s own render calls with its own Vulkan code, so the PS4 graphics work is never '
                       'made and replayed, which saves processor work. It has DLAA, FSR 3.1, FSR 4, '
                       'TAA and XeSS, frame generation, ambient occlusion and shadow timing. Not yet: HDR, sharpening, '
