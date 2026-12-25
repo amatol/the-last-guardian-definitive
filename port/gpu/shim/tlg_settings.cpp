@@ -237,7 +237,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
     } else if (key == "level_select") {
         v.level_select = i != 0;
     } else if (key == "shadow_scale") {
-        v.shadow_scale = i >= 4 ? 4 : i >= 2 ? 2 : 1;
+        // 0 = half the game's size (1024, the new engine only, issue 373); only the plain text "0", so an unreadable value stays at the game's size
+        v.shadow_scale = i >= 4 ? 4 : i >= 2 ? 2 : value == "0" ? 0 : 1;
     } else if (std::atomic<int>* effect = EffectSetting(v, key)) {
         *effect = std::clamp(i, 0, 400);
     } else if (key == "fov") {

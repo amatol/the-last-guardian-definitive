@@ -590,6 +590,7 @@ TEXT = {
                        'With HDR off there is only the normal picture.'),
     'shadow_scale': 'Shadow resolution',
     'shadow_game': 'Game (2048)',
+    'shadow_low': '1024 (new engine)',
     'graphics_preset': 'Graphics preset',
     'graphics_preset_hint': ('All look settings and the texture pack at once. Stock is the game as shipped; '
                              'save your own here or in the in-game menu (Insert, Image tab). Older or '
@@ -876,7 +877,8 @@ COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
 # Graphics dialog: the in-game menu's HDR, Enhancements and Game effects, same tlg.ini keys
 # (tlg_settings.cpp). Effects: key -> (default, low, high[, unit]) in percent unless a unit is
 # given, the default as shipped (so also the PS4 value).
-SHADOW_SCALES = [1, 2, 4]
+# 0 = 1024, half the game's size: the new engine only (issue 373); the Classic renderer keeps 2048 for it
+SHADOW_SCALES = [0, 1, 2, 4]
 # tlg.ini lod_bias is in quarter steps (-12..4 = -3.00..+1.00); default -4 (-1.00), PS4 0.
 LOD_BIAS_DEFAULT = -4
 ANISO_LEVELS = [0, 2, 4, 8, 16]  # 0 = the game's own (PS4); default 16
@@ -3999,9 +4001,9 @@ class Launcher:
         scene.grid(row=0, column=1, sticky='nsew', padx=(8, 0), pady=(0, 8))
         scene.columnconfigure(1, weight=1)
         ttk.Label(scene, text=self.t('shadow_scale')).grid(row=3, column=0, sticky='w')
-        shadow = ttk.Combobox(scene, values=[self.t('shadow_game'), '4096', '8192'], state='readonly', width=14)
+        shadow = ttk.Combobox(scene, values=[self.t('shadow_low'), self.t('shadow_game'), '4096', '8192'], state='readonly', width=18)
         scale = number('shadow_scale', 1)
-        shadow.current(2 if scale >= 4 else 1 if scale >= 2 else 0)
+        shadow.current(3 if scale >= 4 else 2 if scale >= 2 else 0 if scale == 0 else 1)
         shadow.grid(row=3, column=1, sticky='w', padx=6, pady=2)
         shadow.bind('<<ComboboxSelected>>', lambda _: write({'shadow_scale': SHADOW_SCALES[shadow.current()]}))
         hint(scene, 4, 'shadow_hint', self.t('shadow_game'), self.t('shadow_game'))

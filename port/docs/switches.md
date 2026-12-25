@@ -247,7 +247,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the beam slide-turn wait of the settings tick still runs). |
 | `TLG_LEGACY_GATHER_UNMARK` | value starting with `1` = on (default off) | debug | Black wall patches (live issue 118, work issue 354): the old rule, where a hot or gathered readback run cleared the GPU mark of its whole run, also of pages a deferred readback still had to write back (normal renderer only; buffer_cache.cpp). |
 | `TLG_LEGACY_COLUMN_CAP` | value starting with `1` = on (default off) | debug | Beam slide turns (issue #120, work issue 361): the old s14-only 30 FPS cap (only while the Lua frame-rate rules are off) instead of the wait at Trico's turn planner on every beam at every frame rate. |
-| `TLG_SHADOW_SCALE` | 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value. |
+| `TLG_SHADOW_SCALE` | 0, 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value; 0 = 1024 (half, new engine only; the Classic renderer keeps 2048). |
 
 ## GPU memory: buffers, textures, readbacks
 
@@ -538,7 +538,7 @@ Vulkan renderer, upscalers, presentation and GPU tools.
 | `TLG_UPSCALE_BEFORE_CS` | hex shader hash (default `9a9cf8a9`) | test | Compute shader before which the generic FSR 3.1 path runs on scene colour. |
 | `TLG_UPSCALE_PS` | hex shader hash (default: found at run time) | test | Engine-upscale mode (TLG_RENDER_RESOLUTION): the game's PS_Upscale pixel shader that DLSS/FSR/XeSS replaces. |
 | `TLG_VK_FAULT` | first char `1` = on; else off | debug | Enables VK_EXT_device_fault to report which GPU draw faulted on a device lost; launcher Advanced logging / Debug > Flags sets 1. |
-| `TLG_VKB_STORED_SHADOW_RESIZE` | `0` = off; unset/other = on (default on) | test | New engine (`TLG_VKB=1`): drops a stored far shadow made at another shadow size (shadow_scale 2/4) so the game draws it again at the current size; 0 = old behaviour (far shadow missing, scene too bright). |
+| `TLG_VKB_STORED_SHADOW_RESIZE` | `0` = off; unset/other = on (default on) | test | New engine (`TLG_VKB=1`): drops a stored far shadow made at another shadow size (shadow_scale 0/2/4) so the game draws it again at the current size; 0 = old behaviour (far shadow missing, scene too bright). |
 | `TLG_WARN_META_TEXTURE` | any value = on (even `0`); unset = off | debug | Logs a warning when a shader samples a texture address that is GPU metadata (costs a hash lookup per texture per draw). |
 | `TLG_WAVE64_STAGES` | `1` = on; unset/other = off | player | Requests 64-wide subgroups only for stages the driver lists as supporting it (fixes a validation error on RDNA2/3, PR #173); launcher Debug > Flags sets 1. |
 | `TLG_XESS` | `0` = off; unset/other = on (needs libxess.dll, Windows) | debug | 0 never loads XeSS, so it is reported unavailable. |
