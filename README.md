@@ -227,9 +227,8 @@ Each setting shows what the game originally used and what we recommend.
   up only matter in the unlocked mode. A few scenes always drop to 30 FPS for a moment to fix a game
   bug (the falling and collapsing bridges, Trico's jump down from the last pillar in the Condor Clash
   stage); no limit setting overrules that.
-- **Steam Deck (experimental):** two entries in the launcher's preset list, next to Stock and
-  Recommended: **Steam Deck FSR 3.1** (slightly more FPS) and **Steam Deck FSR 4** (fewer
-  artifacts, slightly fewer FPS). Both turn on the [Arico Engine](docs/arico-engine.md) and set
+- **Steam Deck (experimental):** the **Steam Deck FSR 4** entry in the launcher's preset list,
+  next to Stock and Recommended. It turns on the [Arico Engine](docs/arico-engine.md) and sets
   1280x800 with Quality upscaling, a 30 FPS lock, no frame generation, lighter shadows (50 m),
   shadow timing and two Steam Deck debug flags. Ambient occlusion and the far landscape stay on.
   Picking another preset puts the renderer and the flags back as they were. Every release is

@@ -571,7 +571,6 @@
     "launcher.disc_check_copy": "Copier",
     "launcher.disc_check_copied": "Copié : collez-le dans votre ticket GitHub ou votre message.",
     "launcher.disc_check_open": "Ouvrir le fichier",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Rythme des ombres : ombres lointaines moins souvent",
     "launcher.shadow_stagger_hint": "Arico Engine uniquement. Redessine moins souvent les cartes d'ombres lointaines : la plus proche à chaque image, la suivante toutes les 2 images, les lointaines toutes les 3. Quelques FPS de plus sur le Steam Deck ; les ombres lointaines peuvent avoir une image de retard sur les objets en mouvement. Désactivé correspond au jeu d'origine.",

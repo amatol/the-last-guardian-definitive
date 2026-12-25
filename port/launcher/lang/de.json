@@ -571,7 +571,6 @@
     "launcher.disc_check_copy": "Kopieren",
     "launcher.disc_check_copied": "Kopiert: füge es in dein GitHub-Issue oder deine Nachricht ein.",
     "launcher.disc_check_open": "Datei öffnen",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Schattentiming: ferne Schatten seltener",
     "launcher.shadow_stagger_hint": "Nur Arico Engine. Zeichnet die fernen Schattenkarten seltener neu: die nächste jedes Bild, die nächste jedes 2. Bild, die fernen jedes 3. Bild. Ein paar FPS mehr auf dem Steam Deck; ferne Schatten können bewegten Objekten ein Bild hinterherhängen. Aus ist wie ausgeliefert.",

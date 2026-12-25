@@ -571,7 +571,6 @@
     "launcher.disc_check_copy": "コピー",
     "launcher.disc_check_copied": "コピーしました。GitHub の issue かメッセージに貼り付けてください。",
     "launcher.disc_check_open": "ファイルを開く",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "影のタイミング：遠くの影の更新を減らす",
     "launcher.shadow_stagger_hint": "Arico Engine のみ。遠くのシャドウマップの再描画を減らします：最も近いものは毎フレーム、次は2フレームごと、遠いものは3フレームごと。Steam Deck で数FPS向上します。遠くの影が動く物体より1フレーム遅れることがあります。オフは出荷時のままです。",

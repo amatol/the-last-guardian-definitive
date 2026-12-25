@@ -577,7 +577,6 @@
     "launcher.disc_check_copy": "복사",
     "launcher.disc_check_copied": "복사했습니다. GitHub 이슈나 메시지에 붙여 넣으세요.",
     "launcher.disc_check_open": "파일 열기",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "그림자 타이밍: 먼 그림자를 덜 자주",
     "launcher.shadow_stagger_hint": "Arico Engine 전용. 먼 그림자 맵을 덜 자주 다시 그립니다: 가장 가까운 것은 매 프레임, 그다음은 2프레임마다, 먼 것은 3프레임마다. Steam Deck에서 FPS가 조금 오릅니다. 먼 그림자가 움직이는 물체보다 한 프레임 늦을 수 있습니다. 끄면 출시 상태 그대로입니다.",

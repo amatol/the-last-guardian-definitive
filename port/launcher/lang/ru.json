@@ -578,7 +578,6 @@
     "preset.ps_p_unknown_setting": "Пропущено, неизвестный или привязанный к компьютеру параметр: {detail}",
     "preset.ps_p_bad_item": "Отклонено, недопустимое значение: {detail}",
     "preset.ps_p_bad_setting": "Отклонено, недопустимое значение: {detail}",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Тайминг теней: дальние тени реже",
     "launcher.shadow_stagger_hint": "Только Arico Engine. Реже перерисовывает дальние карты теней: ближайшую каждый кадр, следующую каждый 2-й кадр, дальние каждый 3-й. Немного больше FPS на Steam Deck; дальние тени могут отставать от движущихся объектов на кадр. Выключено — как в оригинале.",

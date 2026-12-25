@@ -577,7 +577,6 @@
     "launcher.disc_check_copy": "Kopiëren",
     "launcher.disc_check_copied": "Gekopieerd: plak het in je GitHub-issue of bericht.",
     "launcher.disc_check_open": "Bestand openen",
-    "launcher.deck_preset_fsr3": "Steam Deck FSR 3.1 (Arico Engine)",
     "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
     "launcher.shadow_stagger": "Schaduwtiming: verre schaduwen minder vaak",
     "launcher.shadow_stagger_hint": "Alleen Arico Engine. Tekent de verre schaduwkaarten minder vaak opnieuw: de dichtstbijzijnde elk frame, de volgende elk 2e frame, de verre elk 3e. Een paar FPS meer op de Steam Deck; verre schaduwen kunnen een frame achter bewegende objecten aan lopen. Uit is zoals uitgebracht.",

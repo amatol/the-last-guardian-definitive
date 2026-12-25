@@ -254,7 +254,6 @@ TEXT = {
     'resolution': 'Resolution',
     'resolution_hint': 'Rendered natively; wider than 16:9 shows more of the scene and moves the HUD out to the edges',
     'fps_30': '30 FPS (as on PS4)',
-    'deck_preset_fsr3': 'Steam Deck FSR 3.1 (Arico Engine)',
     'deck_preset_fsr4': 'Steam Deck FSR 4 (Arico Engine)',
     'fps_60': '60 FPS',
     'fps_120': '120 FPS',
@@ -3654,7 +3653,7 @@ class Launcher:
         self.refresh_preset()
 
     def preset_label(self, index, name):
-        builtin = ('preset_stock', 'preset_recommended', 'preset_lowend', 'deck_preset_fsr3', 'deck_preset_fsr4')
+        builtin = ('preset_stock', 'preset_recommended', 'preset_lowend', 'deck_preset_fsr4')
         return self.t(builtin[index]) if index < len(builtin) else name
 
     def refresh_preset(self):
