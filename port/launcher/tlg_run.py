@@ -260,7 +260,7 @@ def debug_flags_changed(settings):
 
 
 # The renderer (merge plan M3 (7)): 'default' is this port's renderer; 'vulkan' the engine-to-Vulkan backend
-# (TLG_VKB=1, experimental), which draws from the engine's own render calls. Read at start (restart to switch).
+# (TLG_VKB=1), which draws from the engine's own render calls. Read at start (restart to switch).
 RENDERERS = ('default', 'vulkan')
 
 # Start-up variables of the default renderer only (read by gpu/shadps4/video_core and its settings, never by the backend):
@@ -287,7 +287,7 @@ def backend_on(settings):
     explicit = os.environ.get('TLG_VKB')
     if explicit is not None and explicit != '':
         return explicit != '0'
-    return settings.get('renderer', 'default') == 'vulkan' or ini_renderer() == 'vulkan'
+    return settings.get('renderer', 'vulkan') == 'vulkan' or ini_renderer() == 'vulkan'
 
 
 def tall_ui(settings):
@@ -326,7 +326,7 @@ def their_renderer_flag(name):
 
 
 DEFAULT_SETTINGS = {
-    'renderer': 'default',         # RENDERERS: the default renderer or the engine-to-Vulkan backend (experimental)
+    'renderer': 'vulkan',          # RENDERERS: the Arico Engine (engine-to-Vulkan backend, the default since owner 2026-12-25) or the classic renderer
     'reflex': 'auto',              # NVIDIA Reflex under the backend (TLG_REFLEX): auto (on with DLSS frame generation) | on | boost | off
     # Source tree: the merged game view and the console modules of ~/decomp. Package: the player
     # picks the game folder; libSceNgs2.sprx goes in system_lib/ next to the executable.
@@ -482,6 +482,13 @@ def load_settings():
         if settings.get('frame_rate') == 'unlocked':
             settings['frame_rate'] = '120'
         settings['frame_rate_2026_11'] = True
+    # Once (owner 2026-12-25): the Arico Engine becomes the default renderer, for players who had the old
+    # default stored too (settings.json keeps every key). Nothing else changes: no BACKEND_DEFAULTS, the
+    # other settings stay as they were. The launcher says so once (Launcher.arico_notice); switching back
+    # later stays, as the marker is saved with the next save.
+    if not settings.get('renderer_arico_2026_12'):
+        settings['renderer'] = 'vulkan'
+        settings['renderer_arico_2026_12'] = True
     # The in-game menu may have changed the mouse since: tlg.ini wins for those keys.
     ini = read_ini(user_dir() / 'tlg.ini')
     try:
@@ -497,7 +504,30 @@ def load_settings():
         settings['key_map'] = parse_key_map(ini['key_map'])
     if 'menu_confirm' in ini:
         settings['menu_confirm'] = ini['menu_confirm']
+    take_menu_resolution(settings, ini)
     return settings
+
+
+def take_menu_resolution(settings, ini):
+    """Issue 368: the in-game menu's Resolution row leaves its pick for the next start in tlg.ini
+    (resolution=WxH). It becomes the launcher's own setting here, once, and the line goes: the
+    launcher setting stays the one place the size is kept, so a later change in a launcher (or on
+    RecompLauncher's page) is never overridden by an old pick."""
+    picked = ini.get('resolution')
+    if picked is None:
+        return
+    if picked not in RESOLUTIONS:
+        print(f'tlg.ini resolution={picked}: not a listed size, left out', file=sys.stderr, flush=True)
+    elif settings.get('resolution') != picked:
+        settings['resolution'] = picked
+        try:
+            save_settings(settings)
+        except OSError:
+            return   # keep the line: the next start tries again
+    try:
+        drop_ini_keys(user_dir() / 'tlg.ini', ('resolution',))
+    except OSError:
+        pass
 
 
 def menu_confirm(settings):
@@ -609,8 +639,18 @@ def game_version(game):
 
 
 def ngs2_module(settings):
-    path = Path(settings['system_lib_dir']) / 'libSceNgs2.sprx'
-    return path if settings.get('native_audio', True) and path.is_file() else None
+    """libSceNgs2.sprx from the console modules folder of Settings, else from this install's own
+    system_lib folder (where the README tells players to put it); None when Native audio is off
+    or neither has it. The launcher stores that folder as a full path in the per-user settings.json,
+    which outlives the install: a new version unpacked in another folder kept the old install's
+    path and played without the module (issue 359), even with the file in the new system_lib."""
+    if not settings.get('native_audio', True):
+        return None
+    for folder in dict.fromkeys(filter(None, (settings.get('system_lib_dir'), DEFAULT_SETTINGS['system_lib_dir']))):
+        path = Path(folder) / 'libSceNgs2.sprx'
+        if path.is_file():
+            return path
+    return None
 
 
 def read_ini(path):
@@ -638,6 +678,16 @@ def update_ini(path, values):
     lines += [f'{k}={v}' for k, v in values.items() if k not in seen]
     path.parent.mkdir(parents=True, exist_ok=True)   # before the game's first run the folder is missing
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def drop_ini_keys(path, keys):
+    """Removes keys from tlg.ini, keeping every other line."""
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding='utf-8').splitlines()
+    kept = [line for line in lines if '=' not in line or line.split('=', 1)[0].strip() not in keys]
+    if len(kept) != len(lines):
+        path.write_text(''.join(line + '\n' for line in kept), encoding='utf-8')
 
 
 # The serial the GPU backend names this game's shader cache after (another region's copy: its
@@ -820,6 +870,9 @@ def prepare(settings, log=print):
     # derived again from the new options; an explicit TLG_RENDER_RESOLUTION still wins.
     for key in os.environ.pop('TLG_DERIVED', '').split(','):
         os.environ.pop(key, None)
+    # A Resolution pick made in game while a launcher window stayed open (its settings were loaded
+    # before the pick) counts for this start too (issue 368).
+    take_menu_resolution(settings, read_ini(user_dir() / 'tlg.ini'))
     game = game_image.files_dir(settings['game_dir'])  # a .zar: its extracted small files
     # The Quality row (tlg.ini): the render size below (DLSS / FSR upscale) or above (supersampling,
     # experimental, with the GPU heap above 4 GiB) the output size.
@@ -833,6 +886,9 @@ def prepare(settings, log=print):
     ngs2 = ngs2_module(settings)
     if ngs2:
         modules.append(str(ngs2))
+    # Which audio the game gets, and from which file (issue 359: the folder of Settings or this install's system_lib).
+    log(f'Audio: console module {ngs2}' if ngs2 else
+        'Audio: built-in mixer (Native audio off, or no libSceNgs2.sprx in the console modules folder or system_lib)')
     steps = [
         [*python_command(scripts / 'prepare.py'), game, '--out', str(OUT_DIR)],
         [*python_command(scripts / 'link_modules.py'), game, '--out', str(OUT_DIR), '--modules', *modules],
@@ -1301,6 +1357,11 @@ def build_env(settings, extra=None):
     # The game renders natively at the patched size: the upscaler stays off (vk_temporal_upscaler).
     if applied_resolution:
         env['TLG_RESOLUTION_PATCH'] = applied_resolution
+    else:
+        # "Apply and restart" inherits the environment: a size patched on the previous launch must
+        # not stay when this one runs at the game's own 1920x1080 (issue 368: the in-game
+        # Resolution row reads the running size from it).
+        env.pop('TLG_RESOLUTION_PATCH', None)
     # The UI canvas (tlg_lua.cpp: where the subtitles go on it).
     if applied_ui_canvas:
         env['TLG_UI_CANVAS'] = applied_ui_canvas
@@ -1605,7 +1666,7 @@ def launch(settings, seconds=0, extra_env=None, detached=False, header=()):
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
         out.write((build_info() + '\n').encode('utf-8'))   # always, Advanced logging or not
         if backend_on(settings):
-            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1, experimental)\n')
+            out.write(b'Renderer: engine-to-Vulkan backend (TLG_VKB=1)\n')
         out.write(''.join(line + '\n' for line in header).encode('utf-8'))
         if settings.get('debug_logging'):
             out.write(b'Advanced logging: on\n')

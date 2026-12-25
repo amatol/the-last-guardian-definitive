@@ -57,7 +57,7 @@ QUALITY = [
 ]
 # Three of them also have their own row (Advanced settings): key -> [(value, label), ...]. Changing one may turn the quality to Custom
 QUALITY_ROWS = {
-    "shadow_scale": [("1", "Game (2048)"), ("2", "4096"), ("4", "8192")],
+    "shadow_scale": [("0", "1024 (new engine)"), ("1", "Game (2048)"), ("2", "4096"), ("4", "8192")],
     "aniso": [("0", "Game"), ("2", "2×"), ("4", "4×"), ("8", "8×"), ("16", "16×")],
     "grass_smooth": [("0", "Every 4th frame (game)"), ("1", "Every frame")],
 }

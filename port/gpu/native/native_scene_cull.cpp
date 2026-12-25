@@ -630,6 +630,8 @@ std::atomic<u64> shadow_size_writes{0};
 /// the cascades' texel snapping below (e + 0x114; a change drops the cached cascades), the shadow pass viewport and the 1 / size constants (render device
 /// + 0x4118). The value the game left is the base: one that differs from our last write is the game's (a reload). The Classic renderer keeps the game's
 /// value: it enlarges the 2048 depth images itself (vk_scene_resolution.cpp SetShadowScale). Live: the in-game menu's change applies on the next setup.
+/// shadow_scale 0 (issue 373, "1024"): half the game's value, for weak graphics chips. The shadow passes cost the same at every render size (2048 maps:
+/// 7 to 17 ms a frame on the test box), so at a low render size they are about half of the drawing; at 1024 their fill work drops to a quarter.
 u32 ShadowMapSize() {
     const u64 field = R<u64>(R<u64>(R<u64>(Global(App)) + 0x48) + 0x130) + 0x44;
     const u32 now = R<u32>(field);
@@ -639,9 +641,9 @@ u32 ShadowMapSize() {
     if (now != shadow_written.load(std::memory_order_relaxed) || shadow_base.load(std::memory_order_relaxed) == 0) {
         shadow_base.store(now, std::memory_order_relaxed);
     }
-    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 1, 4));
+    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 0, 4));
     const u32 base = shadow_base.load(std::memory_order_relaxed);
-    const u32 want = base >= 64 && base <= 4096 ? base * (scale >= 4 ? 4 : scale >= 2 ? 2 : 1) : base;
+    const u32 want = base >= 64 && base <= 4096 ? (scale == 0 ? (base >= 128 ? base / 2 : base) : base * (scale >= 4 ? 4 : scale >= 2 ? 2 : 1)) : base;
     if (want != now) {
         W<u32>(field, want);
         shadow_size_writes.fetch_add(1, std::memory_order_relaxed);
@@ -650,6 +652,9 @@ u32 ShadowMapSize() {
     shadow_size.store(want, std::memory_order_relaxed);
     return want;
 }
+
+/// Stored far shadows dropped by the cascade setup because their size is not the current shadow size (issue 373); those not 2048.
+std::atomic<u64> stored_shadow_redraws{0}, stored_shadow_odd{0};
 
 /// CVTTSS2SI: truncation, 0x80000000 when out of range (as the engine's conversion).
 s32 Trunc(float x) {
@@ -685,15 +690,25 @@ void CascadeSetupOurs(u64 e, u64 cam, u64 sun, u64 o) {
     const u32 size = ShadowMapSize(); // RenderSettings.shadowMapSize, times the shadow resolution setting on the new engine
     W<u32>(e + 0x114, size);
     const u32 changed = old_size != size ? 1 : 0;
-    // Stored far shadows (e + 0x70 / 0x78, the level's fixed cascades 2/3) made at another shadow size (2048 before the shadow_scale write) are
-    // sampled as if they were the current size: the far shadow goes missing (s14_CondorClash too bright). Drop such a one; the game draws it again
-    // at the current size. TLG_VKB_STORED_SHADOW_RESIZE=0 turns it off.
+    // Stored far shadows (e + 0x70 / 0x78, the level's fixed cascades 2/3) come at 2048 whatever the shadow size setting says: on the test box they
+    // appear at 2048 after this function has written the new size and the frame's shadow targets were made at it (issue 373), so they cannot be made
+    // at our size by setting it earlier. Copied into a target of another size they are read as if they were that size: the far shadow goes missing
+    // (s14_CondorClash 87 % of pixels off at 1024, too bright at 4096). Drop such a one; the game draws it again at the current size, once per level
+    // load (no extra cost per frame: same shadow passes and time as keeping it). A 2048 one is an expected state at every shadow size other than
+    // Game: an info line plus the count stored_shadow_redraws. Any other stored size was never seen and stays a warning (stored_shadow_not_2048).
+    // TLG_VKB_STORED_SHADOW_RESIZE=0 turns it off.
     static const bool stored_resize = [] { const char* v = std::getenv("TLG_VKB_STORED_SHADOW_RESIZE"); return v == nullptr || v[0] != '0'; }();
     if (stored_resize) {
         for (const u32 at : {0x70u, 0x78u}) {
             const u64 obj = R<u64>(e + at);
             if (obj != 0 && R<u32>(obj + 0x84) != size) {
-                LOG_WARNING(Render_Vulkan, "shadow: stored far shadow +{:#x} is {} at shadow size {}, drawn again", at, R<u32>(obj + 0x84), size);
+                stored_shadow_redraws.fetch_add(1, std::memory_order_relaxed);
+                if (R<u32>(obj + 0x84) == 2048) {
+                    LOG_INFO(Render_Vulkan, "shadow: stored far shadow +{:#x} is 2048 at shadow size {}, drawn again", at, size);
+                } else { // not seen: only 2048 is proven to be the level's own size
+                    stored_shadow_odd.fetch_add(1, std::memory_order_relaxed);
+                    LOG_WARNING(Render_Vulkan, "shadow: stored far shadow +{:#x} is {} at shadow size {}, drawn again", at, R<u32>(obj + 0x84), size);
+                }
                 Release(std::atomic_ref<u64>(*reinterpret_cast<u64*>(e + at)).exchange(0));
                 W<u32>(e + (at == 0x70 ? 0xe4u : 0x104u), 1);
             }
@@ -2183,7 +2198,7 @@ nlohmann::json Report() {
                         {"spawn_verify", {spawn_verify_runs.load(), spawn_verify_diffs.load()}},
                         {"volume_calls", volume_calls.load()}, {"volume_meshes", volume_meshes.load()},
                         {"skin_runs", skin_runs.load()}, {"skin_done", skin_done.load()},
-                        {"cascade_setups", cascade_setup_runs.load()}, {"shadow_map", {{"base", shadow_base.load()}, {"size", shadow_size.load()}, {"writes", shadow_size_writes.load()}}}, {"cascade_fixed", {cascade_fixed2.load(), cascade_fixed3.load(), cascade_drops.load()}},
+                        {"cascade_setups", cascade_setup_runs.load()}, {"shadow_map", {{"base", shadow_base.load()}, {"size", shadow_size.load()}, {"writes", shadow_size_writes.load()}, {"stored_shadow_redraws", stored_shadow_redraws.load()}, {"stored_shadow_not_2048", stored_shadow_odd.load()}}}, {"cascade_fixed", {cascade_fixed2.load(), cascade_fixed3.load(), cascade_drops.load()}},
                         {"cascade_verify", {cascade_verify_runs.load(), cascade_verify_diffs.load()}},
                         {"skin_verify", {skin_verify_runs.load(), skin_verify_diffs.load()}},
                         {"volume_verify", {volume_verify_runs.load(), volume_verify_diffs.load()}},

@@ -586,8 +586,11 @@
     "launcher.deck_job_sleep_hint": "遊戲的工作執行緒在互相等待時休眠，而不是空轉。在 Steam Deck 上處理器和顯示晶片共用同一個功耗預算，因此圖形能分到更多：平均約多 14% FPS，戰鬥中最明顯。在桌上型電腦上會降低 FPS。圖形預設中的 Steam Deck 選項會將其與「Trico 掛接順序」一起開啟。",
     "launcher.deck_sr2_edge": "Trico 掛接順序",
     "launcher.deck_sr2_edge_hint": "作者 @thearturord，感謝！讓 Trico 的掛接步驟等到遊戲重設其物品表之後再執行，使休眠的工作執行緒無法改變順序。請與「等待時工作執行緒休眠」一起使用。",
-    "launcher.renderer_vulkan": "Arico Engine（實驗性）",
-    "launcher.renderer_hint": "預設：擁有全部圖形選項的渲染器，在你的顯示卡上重播 PS4 的圖形工作。\n\nArico Engine（實驗性，預設關閉）：一個新引擎，用自己的 Vulkan 程式碼直接從遊戲本身的渲染呼叫進行繪製，因此從不產生和重播 PS4 圖形工作，從而節省處理器開銷。支援 DLAA、FSR 3.1、FSR 4、TAA 和 XeSS、影格生成、環境光遮蔽和陰影時序。尚不支援（灰色）：HDR、銳化、材質包、陰影解析度、LOD 偏移、非等向性過濾和記憶體開關。切換需重新啟動遊戲。預設清單中的 Steam Deck 選項會選擇它。\n\nArico Engine 是 @thearturord 的作品。他為此投入了大量心血，成果非常出色。",
+    "launcher.renderer_default": "經典引擎（維護模式）",
+    "launcher.renderer_vulkan": "Arico Engine（新）",
+    "launcher.arico_notice_title": "Arico Engine",
+    "launcher.arico_notice": "遊戲現在使用新的渲染器 Arico Engine 啟動。你的其他設定保持不變。\n\n如果畫面不對或執行不佳，可以隨時切換回去：{video} 頁面，{renderer}：{default}。請附上記錄檔回報問題，以便修正。",
+    "launcher.renderer_hint": "經典引擎（維護模式）：擁有全部圖形選項的渲染器，在你的顯示卡上重播 PS4 的圖形工作。它仍會獲得修正，但不再增加新功能。\n\nArico Engine（預設）：一個新引擎，用自己的 Vulkan 程式碼直接從遊戲本身的渲染呼叫進行繪製，因此從不產生和重播 PS4 圖形工作，從而節省處理器開銷。支援 DLAA、FSR 3.1、FSR 4、TAA 和 XeSS、影格生成、環境光遮蔽和陰影時序。尚不支援（灰色）：HDR、銳化、材質包、陰影解析度、LOD 偏移、非等向性過濾和記憶體開關。切換需重新啟動遊戲。預設清單中的 Steam Deck 選項會選擇它。\n\nArico Engine 是 @thearturord 的作品。他為此投入了大量心血，成果非常出色。",
     "launcher.renderer_note": "灰色選項暫不支援 Arico Engine。"
   },
   "items": {
@@ -1468,6 +1471,10 @@
     "Greyed: not available with the Arico Engine yet.": "灰色：暫不支援 Arico Engine。",
     "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "使用 Arico Engine 時，它在反鋸齒（DLAA、FSR 或 TAA）或超解析度之上運作：使用它們的深度和運動資訊。",
     "The game cannot start": "遊戲無法啟動",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "這份 The Last Guardian 沒有安裝 01.03 更新。\n\n本移植是為 01.03 更新的遊戲程式碼製作的。使用任何其他版本，幀率設定和移植的修正都無法生效。\n\n請將 01.03 更新安裝到基礎遊戲之上（同一資料夾），然後重新啟動遊戲。"
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "這份 The Last Guardian 沒有安裝 01.03 更新。\n\n本移植是為 01.03 更新的遊戲程式碼製作的。使用任何其他版本，幀率設定和移植的修正都無法生效。\n\n請將 01.03 更新安裝到基礎遊戲之上（同一資料夾），然後重新啟動遊戲。",
+    "Resolution (requires restart)": "解析度（需重啟）",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "遊戲繪製畫面的大小。在啟動時設定：變更需要「應用並重啟」（或在下次啟動時生效）。越小越快；Steam Deck 連接電視時，1280 x 720 (16:9) 適合電視且執行最好。21:9 與 32:9 會拓寬視野；32:9 為實驗性。",
+    "Now:": "目前：",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION 在遊戲外設定，下次啟動時以它為準："
   }
 }

@@ -661,6 +661,49 @@ void FloatSliderRow(const char* label, std::atomic<float>& value, const TlgGraph
     ImGui::PopID();
 }
 
+// Display > Resolution (issue 368): the output size for the next start, so a start without the
+// launcher's window (Steam Deck, RecompLauncher's direct start) can change it too. The launcher's
+// resolution patch sets the size at start, under both engines; the pick waits in tlg.ini until the
+// launcher takes it (TlgSettings::ResolutionPending, tlg_run.load_settings).
+void ResolutionRow() {
+    namespace G = TlgGraphics;
+    auto& s = TlgSettings::Get();
+    static const std::vector<std::string> labels = [] {
+        std::vector<std::string> out;
+        for (const std::string_view size : G::OutputSizes) {
+            int w = 0, h = 0;
+            std::sscanf(std::string(size).c_str(), "%dx%d", &w, &h);
+            const float ratio = float(w) / float(h);
+            out.push_back(std::to_string(w) + " x " + std::to_string(h) +
+                          (ratio > 3.4f ? " (32:9)" : ratio > 2.2f ? " (21:9)" : ratio > 1.7f ? " (16:9)" : " (16:10)"));
+        }
+        return out;
+    }();
+    const int count = int(G::OutputSizes.size());
+    const int running = s.startup_resolution;
+    const int shown = s.resolution >= 0 ? s.resolution.load() : running;
+    int ow = 0, oh = 0;
+    TlgSettings::OutputSize(ow, oh);
+    const std::string now = std::to_string(ow) + " x " + std::to_string(oh);
+    Row(TR("Resolution (requires restart)"));
+    if (!ImGui::BeginCombo("##value", shown >= 0 ? labels[shown].c_str() : now.c_str())) {
+        if (const int i = StepPick(StepDir(), shown, count); i >= 0) Store(s.resolution, i, true);
+    } else {
+        for (int i = 0; i < count; ++i) {
+            if (ImGui::Selectable(labels[i].c_str(), i == shown) && i != shown) Store(s.resolution, i, true);
+        }
+        ImGui::EndCombo();
+    }
+    static std::string help;
+    help = TR("The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.");
+    help += std::string(" ") + TR("Now:") + " " + now + ".";
+    if (const char* forced = std::getenv("TLG_RESOLUTION"); forced && forced[0]) {
+        help += std::string(" ") + TR("TLG_RESOLUTION is set outside the game and wins at the next start:") + " " + forced + ".";
+    }
+    Help(help.c_str(), {labels[1], labels[1]});
+    ImGui::PopID();
+}
+
 const char* UpscalerLabel(int upscaler) {
     switch (upscaler) {
     case TlgSettings::UpscalerFsr3: return "FSR 3.1";
@@ -784,7 +827,7 @@ void PresetRows() {
         }
         ImGui::EndCombo();
     }
-    Help(TR("Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher."));
+    Help(TR("Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher."));
     ImGui::PopID();
     static char name[48] = "";
     Row(TR("Save as preset"));
@@ -848,6 +891,7 @@ void ImageTab() {
         static const char* const modes[] = {TR("Windowed"), TR("Borderless window"), TR("Fullscreen")};
         ChoiceRow(TR("Display mode"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
                   nullptr, G::DisplayModeCount, TR("Windowed, borderless window or exclusive fullscreen."), d.display_mode);
+        ResolutionRow();
         CheckRow("VSync", s.vsync, TR("Waits for the monitor: no tearing, a little more input delay."), d.vsync);
         CheckRow("HDR", s.hdr,
                  TR("The game's own HDR10 output, used when HDR is on in Windows display settings. Applies after a restart."), d.hdr);
@@ -1111,9 +1155,17 @@ void ImageTab() {
     if (BeginRows("##enhancements")) {
         static const char* const shadow_labels[] = {TR("Game (2048)"), "4096", "8192"};
         static const int shadow_values[] = {1, 2, 4};
-        // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize)
-        ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
-                  TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize); the new engine also has
+        // 1024 (shadow_scale 0, issue 373: the game's size halved for weak graphics chips; the Classic renderer keeps the game's 2048 for it)
+        static const char* const shadow_labels_new[] = {"1024", TR("Game (2048)"), "4096", "8192"};
+        static const int shadow_values_new[] = {0, 1, 2, 4};
+        if (BackendRuns()) {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels_new, shadow_values_new, 4,
+                      TR("Draws the shadow maps at half, 2x or 4x the game's 2048x2048 (default: Game). 1024 is for weak graphics chips such as the Steam Deck: a few % more FPS (3 to 11% measured on an AMD laptop chip, the most at low render sizes), softer shadows, and small shadows (grass, hands) fade. 4096 and 8192 give much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game or lower: running out causes stutter and crashes."), d.shadow_scale, 1);
+        } else {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
+                      TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        }
         SliderRow(TR("Field of view"), s.fov, 50, 110, "%d°",
                   TR("Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu)."), d.fov, 70);
         ImGui::EndTable();
@@ -2215,7 +2267,7 @@ void FunTab() {
 
 int RestartChanges() {
     const auto& s = TlgSettings::Get();
-    return (s.render_resolution != s.startup_render_resolution) + (s.engine_fps != s.startup_engine_fps) +
+    return TlgSettings::ResolutionPending() + (s.engine_fps != s.startup_engine_fps) +
            (s.deferred_readback != s.startup_deferred_readback) + (s.stale_readback != s.startup_stale_readback) +
            (s.hdr != s.startup_hdr) + (s.preset != s.startup_preset);
 }

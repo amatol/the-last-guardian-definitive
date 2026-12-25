@@ -237,7 +237,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
     } else if (key == "level_select") {
         v.level_select = i != 0;
     } else if (key == "shadow_scale") {
-        v.shadow_scale = i >= 4 ? 4 : i >= 2 ? 2 : 1;
+        // 0 = half the game's size (1024, the new engine only, issue 373); only the plain text "0", so an unreadable value stays at the game's size
+        v.shadow_scale = i >= 4 ? 4 : i >= 2 ? 2 : value == "0" ? 0 : 1;
     } else if (std::atomic<int>* effect = EffectSetting(v, key)) {
         *effect = std::clamp(i, 0, 400);
     } else if (key == "fov") {
@@ -325,8 +326,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.arena_release = value.empty() || i != 0;
     } else if (key == "gc_live_budget") {
         v.gc_live_budget = value.empty() || i != 0;
-    } else if (key == "render_resolution") {
-        v.render_resolution = TlgGraphics::ParseResolution(value);
+    } else if (key == "resolution") {
+        v.resolution = TlgGraphics::ParseResolution(value);
     } else if (key == "engine_fps") {
         v.engine_fps = TlgGraphics::ParseEngineFps(i);
     } else if (key == "hdr") {
@@ -597,7 +598,12 @@ void Load() {
     v.startup_object_motion = v.object_motion;
     v.startup_output_res = v.output_res;
     v.startup_live_resolution = v.live_resolution;
-    v.startup_render_resolution = v.render_resolution;
+    {
+        // The size this launch runs at: the resolution patch the launcher applied (OutputSize).
+        int width = 0, height = 0;
+        OutputSize(width, height);
+        v.startup_resolution = TlgGraphics::ParseResolution(std::to_string(width) + "x" + std::to_string(height));
+    }
     v.startup_engine_fps = v.engine_fps;
     const char* applied = std::getenv("TLG_ENGINE_FPS");
     v.applied_engine_fps = applied && applied[0] ? TlgGraphics::ParseAppliedEngineFps(std::atoi(applied))
@@ -680,11 +686,17 @@ void LeafAoLive(float& strength, float& radius) {
 
 bool GraphicsNeedRestart() {
     const auto& v = Get();
-    return v.render_resolution != v.startup_render_resolution ||
+    return ResolutionPending() ||
            v.engine_fps != v.startup_engine_fps ||
            v.deferred_readback != v.startup_deferred_readback ||
            v.stale_readback != v.startup_stale_readback || v.hdr != v.startup_hdr ||
            QualityNeedsRestart();
+}
+
+bool ResolutionPending() {
+    const auto& v = Get();
+    const int picked = v.resolution;
+    return picked >= 0 && picked != v.startup_resolution;
 }
 
 bool QualityNeedsRestart() {
@@ -978,14 +990,18 @@ void Save() {
     std::fprintf(file,
                  "display_mode=%s\nvsync=%d\nfps_limit=%d\n"
                  "fsr1=%d\nframes_queued=%d\n"
-                 "readback_batch=%d\ntexture_cleanup=%d\nrender_resolution=%s\nengine_fps=%d\nhdr=%d\n"
+                 "readback_batch=%d\ntexture_cleanup=%d\nengine_fps=%d\nhdr=%d\n"
                  "deferred_readback=%d\nstale_readback=%d\nrestart_unconfirmed=%d\n",
                  TlgGraphics::DisplayModeKeys[std::clamp(v.display_mode.load(), 0, 2)].data(),
                  int(v.vsync.load()), v.fps_limit.load(),
                  int(v.fsr1.load()), v.frames_queued.load(),
-                 v.readback_batch.load(), int(v.texture_cleanup.load()), TlgGraphics::Resolutions[std::clamp(v.render_resolution.load(), 0, 5)].data(),
+                 v.readback_batch.load(), int(v.texture_cleanup.load()),
                  v.engine_fps.load(), int(v.hdr.load()), int(v.deferred_readback.load()), int(v.stale_readback.load()),
                  int(v.restart_unconfirmed.load()));
+    // Only a pick for the next start: the launcher takes the line and removes it (issue 368).
+    if (ResolutionPending()) {
+        std::fprintf(file, "resolution=%s\n", TlgGraphics::OutputSizes[v.resolution.load()].data());
+    }
     std::fprintf(file, "frame_generation=%d\n", v.frame_generation.load());
     std::fprintf(file, "audio_device=%s\naudio_surround=%d\n", v.audio_device.Get().c_str(), int(v.audio_surround.load()));
     std::fprintf(file, "trophy_key=%s\ntrophy_popup=%d\n", v.trophy_key.Get().c_str(), int(v.trophy_popup.load()));
@@ -1121,10 +1137,13 @@ struct GraphicsPreset {
 
 std::vector<GraphicsPreset> ReadPresets() {
     // Low-end PC (#85, #75): Stock with shadows at 50% distance and Lite shadows (launcher
-    // preset_share GAME_LOWEND).
+    // preset_share GAME_LOWEND); since issue 373 also shadow maps at 1024 (shadow_scale 0, the new engine only: the
+    // Classic renderer keeps 2048). TLG_LEGACY_LOWEND_SHADOW=1 leaves that out (the old preset), as the launcher does.
+    static const bool lowend_1024 = [] { const char* e = std::getenv("TLG_LEGACY_LOWEND_SHADOW"); return e == nullptr || std::string(e) != "1"; }();
     std::vector<GraphicsPreset> list{{"Stock", Normalized(StockLines)},
                                      {"Recommended", Normalized("")},
-                                     {"Low-end PC", Normalized(std::string(StockLines) + "shadow_distance=50\nshadow_lite=1\n")}};
+                                     {"Low-end PC", Normalized(std::string(StockLines) + "shadow_distance=50\nshadow_lite=1\n" +
+                                                                (lowend_1024 ? "shadow_scale=0\n" : ""))}};
     std::vector<std::filesystem::path> files;
     std::error_code error;
     for (const auto& entry : std::filesystem::directory_iterator(PresetDir(), error)) {

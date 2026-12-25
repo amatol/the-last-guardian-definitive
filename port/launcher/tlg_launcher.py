@@ -223,10 +223,14 @@ TEXT = {
     'vsync': 'VSync',
     'gpu': 'Graphics card',
     'renderer': 'Renderer',
-    'renderer_default': 'Default',
-    'renderer_vulkan': 'Arico Engine (experimental)',
-    'renderer_hint': ('Default: the renderer with every graphics option, which replays the PS4\'s graphics work on your '
-                      'graphics card.\n\nArico Engine (experimental, off by default): a new engine that draws straight '
+    'renderer_default': 'Classic Engine (maintenance mode)',
+    'renderer_vulkan': 'Arico Engine (new)',
+    'arico_notice_title': 'Arico Engine',
+    'arico_notice': ('The game now starts with the Arico Engine, a new renderer. Your other settings stay as they were.\n\n'
+                     'If something looks wrong or runs badly, you can switch back at any time: {video} page, '
+                     '{renderer}: {default}. Please report the problem with the log, so it can be fixed.'),
+    'renderer_hint': ('Classic Engine (maintenance mode): the renderer with every graphics option, which replays the PS4\'s '
+                      'graphics work on your graphics card. It still gets fixes, but no new features.\n\nArico Engine (the default): a new engine that draws straight '
                       'from the game\'s own render calls with its own Vulkan code, so the PS4 graphics work is never '
                       'made and replayed, which saves processor work. It has DLAA, FSR 3.1, FSR 4, '
                       'TAA and XeSS, frame generation, ambient occlusion and shadow timing. Not yet: HDR, sharpening, '
@@ -586,10 +590,11 @@ TEXT = {
                        'With HDR off there is only the normal picture.'),
     'shadow_scale': 'Shadow resolution',
     'shadow_game': 'Game (2048)',
+    'shadow_low': '1024 (new engine)',
     'graphics_preset': 'Graphics preset',
     'graphics_preset_hint': ('All look settings and the texture pack at once. Stock is the game as shipped; '
                              'save your own here or in the in-game menu (Insert, Image tab). Older or '
-                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance and Lite shadows; keeps your '
+                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps; keeps your '
                              'resolution and FPS). Steam Deck: pick Steam Deck (experimental), Low-end PC '
                              'plus 1280x800, 30 FPS, no upscaling and frame generation off: tell us how it runs.'),
     'preset_save': 'Save as preset',
@@ -872,7 +877,8 @@ COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
 # Graphics dialog: the in-game menu's HDR, Enhancements and Game effects, same tlg.ini keys
 # (tlg_settings.cpp). Effects: key -> (default, low, high[, unit]) in percent unless a unit is
 # given, the default as shipped (so also the PS4 value).
-SHADOW_SCALES = [1, 2, 4]
+# 0 = 1024, half the game's size: the new engine only (issue 373); the Classic renderer keeps 2048 for it
+SHADOW_SCALES = [0, 1, 2, 4]
 # tlg.ini lod_bias is in quarter steps (-12..4 = -3.00..+1.00); default -4 (-1.00), PS4 0.
 LOD_BIAS_DEFAULT = -4
 ANISO_LEVELS = [0, 2, 4, 8, 16]  # 0 = the game's own (PS4); default 16
@@ -2063,6 +2069,23 @@ class Launcher:
         self.recover_practice()
         self.root.after(100, self.pump)
         self.root.after(5000, self.music_tick)
+        self.root.after(600, self.arico_notice)
+
+    def arico_notice(self):
+        """Once per player (owner 2026-12-25): the Arico Engine is now the default renderer, and how to switch back.
+        Marked as shown before it opens, so a closed window never shows it twice. TLG_LAUNCHER_NOTICE=0: never (tests)."""
+        if self.settings.get('arico_notice_shown') or os.environ.get('TLG_LAUNCHER_NOTICE') == '0':
+            return
+        self.settings['arico_notice_shown'] = True
+        tlg_run.save_settings(self.settings)
+        if self.settings.get('renderer') != 'vulkan':
+            return
+        try:
+            messagebox.showinfo(self.t('arico_notice_title'),
+                                self.t('arico_notice', video=self.t('video'), renderer=self.t('renderer'),
+                                       default=self.t('renderer_default')), parent=self.root)
+        except tk.TclError:
+            pass
 
     def wheel(self, event):
         """The mouse wheel scrolls the scroll area under the pointer (lists and text scroll themselves)."""
@@ -3651,7 +3674,7 @@ class Launcher:
         ini_path = tlg_run.USER_DIR / 'tlg.ini'
         old_ini = tlg_run.read_ini(ini_path)
         values = {**self.presets[index][1], 'game_smaa': 1}  # as the in-game menu (SetUpscaler)
-        old_renderer = self.settings.get('renderer', 'default')
+        old_renderer = self.settings.get('renderer', 'vulkan')
         if index in preset_share.DECK_INDEXES:  # a Steam Deck entry: its resolution, frame rate, engine and flags too
             preset_share.remember_before_deck(self.settings, old_ini)
             preset_share.deck_flags_on(self.settings)
@@ -3676,7 +3699,7 @@ class Launcher:
                 holder[1].set(bool(flags.get(name)))
         if new_settings:
             self.refresh_status()
-        if self.settings.get('renderer', 'default') != old_renderer:
+        if self.settings.get('renderer', 'vulkan') != old_renderer:
             self.renderer_changed()  # greys or ungreys the other renderer's rows
         self.reload_ini()
         self.refresh_preset()
@@ -3978,9 +4001,9 @@ class Launcher:
         scene.grid(row=0, column=1, sticky='nsew', padx=(8, 0), pady=(0, 8))
         scene.columnconfigure(1, weight=1)
         ttk.Label(scene, text=self.t('shadow_scale')).grid(row=3, column=0, sticky='w')
-        shadow = ttk.Combobox(scene, values=[self.t('shadow_game'), '4096', '8192'], state='readonly', width=14)
+        shadow = ttk.Combobox(scene, values=[self.t('shadow_low'), self.t('shadow_game'), '4096', '8192'], state='readonly', width=18)
         scale = number('shadow_scale', 1)
-        shadow.current(2 if scale >= 4 else 1 if scale >= 2 else 0)
+        shadow.current(3 if scale >= 4 else 2 if scale >= 2 else 0 if scale == 0 else 1)
         shadow.grid(row=3, column=1, sticky='w', padx=6, pady=2)
         shadow.bind('<<ComboboxSelected>>', lambda _: write({'shadow_scale': SHADOW_SCALES[shadow.current()]}))
         hint(scene, 4, 'shadow_hint', self.t('shadow_game'), self.t('shadow_game'))

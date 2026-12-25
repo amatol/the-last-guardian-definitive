@@ -58,6 +58,37 @@ using LoadFn = int(__attribute__((sysv_abi))*)(void*, void*, const char*, uint64
                                                 const char*);
 LoadFn original;
 
+// Issue 365: our look settings that scale values of the game's environment objects (the post-effect
+// object: bloom, SSAO, SSR, motion blur, vignette, sharpen, fog distance, haze fringe; the shadow
+// object: shadow distance, lite shadows) are applied at the moment the game writes those objects.
+// The game writes them in its area functions of the lights script (environment, light, cutscene
+// cut and the delayed event step, which also runs the area's own extra function); area volumes,
+// cutscenes and events all go through them. GameEdits wraps these four to call _TLGAREA, which
+// the settings chunk defines (function Area). Before, our value came back only with the next
+// settings tick (every 15 frames): for that time the game's own values were drawn, and tree
+// shadows (Deck and Low-end PC presets) jumped out and back in. Other writers (stage scripts)
+// are still caught by the tick. TLG_LEGACY_AREA_TICK=1 keeps the old way (only the tick).
+bool LegacyAreaTick() {
+    static const bool legacy = [] {
+        const char* env = std::getenv("TLG_LEGACY_AREA_TICK");
+        return env != nullptr && env[0] == '1';
+    }();
+    return legacy;
+}
+
+// The game's return values are passed on; an error of the settings is logged once, like the tick's.
+constexpr std::string_view AreaWriteWrap = R"(
+do local ls,u=loadstring or load,unpack or table.unpack
+local function A() if not _TLGAREA then return end local ok,e=pcall(_TLGAREA)
+if not ok and e~=_TLGERR then _TLGERR=e local g=ls('--TLGLOG error: '..tostring(e)) if g then g() end end end
+local function P(...) return {n=select('#',...),...} end
+local w=0
+local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then w=w+1
+SetGI[n]=function(...) local r=P(o(...)) A() return u(r,1,r.n) end end end
+W('SetEnv') W('SetLight') W('onCut') W('onEvent_Delay')
+if w~=4 then local g=ls('--TLGLOG error: area settings wrap found '..w..' of 4 game functions') if g then g() end end end
+)";
+
 constexpr std::string_view Bootstrap = R"(
 do local n,ls,run=0,loadstring or load RegisterTick(function() n=n+1 if n>=15 then n=0
 local f,e=ls(run and '--TLGSET' or '--TLGSET new') local ok=true
@@ -811,6 +842,42 @@ end end
 )";
 
 
+// Beam slide turns (issue #120 on s14's last column, work issue 361 under s17's fans): standing on a beam, Trico's Stay
+// action (ai2/actions/condor/staycondor.lua, Stay.Main) plans the next turn and writes its path into nearSlidePath, which the
+// engine keeps locked while the previous slide animation still fades out (about 70-80 ms of game time). The plan comes a
+// fixed few frames after that slide: later than the fade at 30 FPS, inside it at 60 and above, so the path reads back as
+// (0,0,0) and the next slide pulls Trico along the beam to the world origin (s17: gone from under the fans after about
+// 5 s, never climbs to the roof; s14: warped or frozen before the jump down). The rule of the author's lua_patches.json
+// (StayCondor "local dstPos = goalPos": wait while the slide plays) at the call it guards: Stay.CalcTurnParam answers
+// "Wait" (the game's own answer while its space checks are pending) as long as the slide group, fade included, still
+// plays, so the plan is made on the first frame after it at any frame rate. No frame cap. At 30 FPS the plan mostly
+// comes after the fade already (the wait is rare there). Where the author's rule is loaded it returns first and this never runs;
+// this also covers his rule switched off (TLG_LUA_TIME=0, TLG_GAME_HOOKS=0) and game builds without his hook data.
+// The settings tick (PerRun) wraps the method again whenever a script load replaced it ("slide turn wait on"); the first wait
+// of each wrap and a wait over 600 checks (a slide that never ends) are log lines, _TLG_SLIDEWAITS / _TLG_SLIDEWAITMAX count
+// the waits and the longest one (planner calls) for checks. The caller (Stay.Main) returns on "Wait" before it reads more.
+// TLG_LEGACY_COLUMN_CAP=1: the old s14-only 30 FPS cap below instead (only when the author's rule is not loaded).
+constexpr std::string_view SlideTurnLua = R"(
+_TLG_COLARM=function()
+local S=Ai2 and Ai2.Actions and Ai2.Actions.Condor and Ai2.Actions.Condor.Stay
+if S and type(S.CalcTurnParam)=='function' and S.CalcTurnParam~=S._tlg_wait then
+  local calc,said,run,long=S.CalcTurnParam,false,0,false
+  S._tlg_wait=function(self,props,...)
+    local i=type(props)=='table' and props.currentInfo
+    if type(i)=='table' and i.isPlayingSlideAnim then
+      run=run+1
+      if not said then said=true L('slide turn waits for the slide to end') end
+      if run==600 and not long then long=true L('slide turn wait: the slide still plays after 600 checks') end
+      return 'Wait',nil,false
+    end
+    if run>0 then _TLG_SLIDEWAITS=(_TLG_SLIDEWAITS or 0)+1 _TLG_SLIDEWAITMAX=math.max(_TLG_SLIDEWAITMAX or 0,run) run=0 end
+    return calc(self,props,...)
+  end
+  S.CalcTurnParam=S._tlg_wait
+  L('slide turn wait on')
+end end
+)";
+
 // Mods > Restored trophy (tlg.ini mod_mischief): the developers' cut trophy TROPHY_Set_on_Sleeping_Trico
 // (ai2/condor/condorcommontrophy.lua, commented out with its two calls). Their own rule, run from the
 // game's own trophy tick (Ai2.TrophyScript.Tick, condorscripttick.lua): while Trico sleeps or lies
@@ -1199,7 +1266,16 @@ std::string SetChunk() {
         const bool hooks = (vkb != nullptr && vkb[0] == '1') || game_hooks == nullptr || game_hooks[0] != '0';
         return rules && hooks;
     }();
-    if (!root_fix) code += ColumnCapLua;
+    // Beam slide turns: the wait at the turn planner (SlideTurnLua) on every build; TLG_LEGACY_COLUMN_CAP=1 the old s14 cap.
+    static const bool legacy_column_cap = [] {
+        const char* e = std::getenv("TLG_LEGACY_COLUMN_CAP");
+        return e != nullptr && e[0] == '1';
+    }();
+    if (legacy_column_cap) {
+        if (!root_fix) code += ColumnCapLua;
+    } else {
+        code += SlideTurnLua;
+    }
     code += MischiefLua;
     code += std::string("_TLGMISCHIEF=") + (s.mod_mischief.load() ? "true" : "false") +
             " _TLGTRUSTON=" + (s.trust_meter.load() != 0 ? "true" : "false") + "\n";
@@ -1209,7 +1285,8 @@ std::string SetChunk() {
             "ExitCallback:Add(function() L('exit callbacks ran') end) end\n";
     code += std::string("_TLGQA_PAD=") + (s.combo_qa.load() == TlgSettings::PadComboQa ? "true" : "false") + "\n";
     char line[1024];
-    std::snprintf(line, sizeof(line),
+    const int length = std::snprintf(line, sizeof(line),
+                  "local function Area() local pp,cs=FindObject('_default_env_pp'),FindObject('_default_env_cs')\n"
                   "Scale(pp,'bloom','bloomAmount',%d) Feature(pp,'Bloom',%d)\n"
                   "Scale(pp,'ao','saoIntensity',%d,XY) Feature(pp,'SSAO',%d)\n"
                   "Scale(pp,'ssr','ssrStrength',%d) Feature(pp,'SSR',%d)\n"
@@ -1219,15 +1296,20 @@ std::string SetChunk() {
                   "Scale(pp,'fogd','fogParam',%d,XY)\n"
                   "Scale(pp,'lvca','lightVolumeChromaticAberration',%d,X)\n"
                   "Scale(cs,'shd','splitDistances',%d,ALL,nil,%s)\n"
+                  "end Area() _TLGAREA=%s\n"
                   "Feathers(%d) Fur(%d) Fov(%d) Grass(%s) BoyWind(%d) TreeWind(%d)\n",
                   s.bloom.load(), s.bloom.load(), s.ssao.load(), s.ssao.load(), s.ssr.load(),
                   s.ssr.load(), s.motion_blur.load(), s.motion_blur.load(),
                   s.vignette.load() * 0.01, std::min(s.game_sharpen.load(), 100),
                   s.fog_distance.load(), s.haze_fringe.load(),
                   std::clamp(s.shadow_distance.load(), 10, 100),
-                  s.shadow_lite.load() ? "{-1}" : "nil", s.trico_feathers.load(),
+                  s.shadow_lite.load() ? "{-1}" : "nil", LegacyAreaTick() ? "nil" : "Area",
+                  s.trico_feathers.load(),
                   std::clamp(s.trico_fur.load(), 0, 500), s.fov.load(),
                   s.grass_smooth.load() ? "true" : "false", s.boy_wind.load(), s.tree_wind.load());
+    if (length < 0 || length >= int(sizeof(line))) {
+        std::printf("Lua: settings line cut at %zu of %d characters\n", sizeof(line) - 1, length);
+    }
     code += line;
     // Arico Engine with its own anti-aliasing (DLAA, FSR 3.1, FSR 4, XeSS, TAA; native_vkb_aa.h): the game's own AA entry
     // is turned off, as the engine's AA does that job (box 12-14: +3 to +4% FPS; Steam Deck profiles 12-17). It comes back
@@ -1381,6 +1463,14 @@ bool CutHints(std::string& patched, std::string_view name) {
 
 bool GameEdits(std::string& patched, std::string_view name) {
     const auto& s = TlgSettings::Get();
+    if (name == "data_trico/game/scripts/stages/common/lights/missionGI.lua") {
+        if (LegacyAreaTick()) {
+            std::printf("Lua: area look settings at the tick only (TLG_LEGACY_AREA_TICK=1)\n");
+            return false;
+        }
+        patched += AreaWriteWrap; // issue 365, see LegacyAreaTick
+        return true;
+    }
     if (s.level_select && name == "data_trico/game/scripts/startup.lua") {
         patched += QaMenu;
         return true;
