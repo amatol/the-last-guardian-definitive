@@ -1014,6 +1014,46 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
         total_size_bytes += (new_size + align - 1) & mask;
         copy_size_bytes += new_size;
     };
+    boost::container::small_vector<std::pair<VAddr, u64>, 16> hot_runs;
+    // tlg (issue 354): a hot or gathered run clears the GPU mark only of the pages whose islands
+    // it copies (or stale-skips): a page marked GPU-written without an island in
+    // gpu_modified_ranges can belong to a deferred readback in flight (its islands left the set
+    // when it was collected, its page marks stay until it lands), and that readback writes back
+    // only pages still marked. Clearing them here dropped its bytes: RAM kept older data under a
+    // texture the game had filled by GPU copy, and the next upload from RAM (eviction, any CPU
+    // write) showed black or wrong small mips. TLG_LEGACY_GATHER_UNMARK=1: the old rule (the whole
+    // run).
+    static const bool legacy_gather_unmark = [] {
+        const char* env = std::getenv("TLG_LEGACY_GATHER_UNMARK");
+        return env && env[0] == '1';
+    }();
+    u64 kept_marked_bytes = 0; // pages a run leaves marked (no range of their own)
+    const auto take_run = [&](VAddr run_start, VAddr run_end) {
+        if (legacy_gather_unmark) {
+            gpu_modified_ranges.ForEachInRange(run_start, run_end - run_start, add_download);
+            hot_runs.emplace_back(run_start, run_end - run_start);
+            return;
+        }
+        // Islands come in address order; two in one page give two entries for that page (no
+        // merging: a run of an earlier hot region may still be rolled back).
+        VAddr covered_to = run_start;
+        u64 covered = 0;
+        gpu_modified_ranges.ForEachInRange(run_start, run_end - run_start,
+                                           [&](VAddr start, VAddr end) {
+            add_download(start, end);
+            const VAddr first = std::max<VAddr>(Common::AlignDown(start, TRACKER_BYTES_PER_PAGE),
+                                                run_start);
+            const VAddr last = std::min<VAddr>(Common::AlignUp(end, TRACKER_BYTES_PER_PAGE),
+                                               run_end);
+            hot_runs.emplace_back(first, last - first);
+            const VAddr from = std::max(first, covered_to);
+            if (last > from) {
+                covered += last - from;
+                covered_to = last;
+            }
+        });
+        kept_marked_bytes += (run_end - run_start) - covered;
+    };
     bool saw_gpu_mark = false;
     memory_tracker->ForEachDownloadRange<false>(download_addr, download_size,
                                                  [&](u64 address, u64 size) {
@@ -1025,7 +1065,6 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
     // tlg: hot readbacks (see buffer_cache.h). A hot region skips the pages whose CPU bit is
     // set: the guest may have written them since, and its bytes are the right ones.
     const size_t requested_copies = copies.size();
-    boost::container::small_vector<std::pair<VAddr, u64>, 16> hot_runs;
     if (hot_readbacks_enabled) {
         const auto now = std::chrono::steady_clock::now();
         const VAddr arena_end = arena_base + arena->size_bytes;
@@ -1057,6 +1096,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
             const u64 total_before = total_size_bytes;
             const u64 copy_before = copy_size_bytes;
             const size_t runs_before = hot_runs.size();
+            const u64 kept_before = kept_marked_bytes;
             u64 skipped = 0;
             memory_tracker->ForEachDownloadRange<false>(region_addr, region_size,
                                                          [&](u64 address, u64 range_size) {
@@ -1064,8 +1104,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
                 const VAddr range_end = address + range_size;
                 const auto flush_run = [&](VAddr end) {
                     if (end > run_start) {
-                        gpu_modified_ranges.ForEachInRange(run_start, end - run_start, add_download);
-                        hot_runs.emplace_back(run_start, end - run_start);
+                        take_run(run_start, end);
                     }
                 };
                 for (VAddr page = address; page < range_end;) {
@@ -1087,6 +1126,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
                 total_size_bytes = total_before;
                 copy_size_bytes = copy_before;
                 hot_runs.resize(runs_before);
+                kept_marked_bytes = kept_before;
                 continue;
             }
             for (size_t i = runs_before; i < hot_runs.size(); ++i) {
@@ -1139,9 +1179,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
                         VAddr run_start = start;
                         const auto flush_run = [&](VAddr run_end) {
                             if (run_end > run_start) {
-                                gpu_modified_ranges.ForEachInRange(run_start, run_end - run_start,
-                                                                   add_download);
-                                hot_runs.emplace_back(run_start, run_end - run_start);
+                                take_run(run_start, run_end);
                             }
                         };
                         for (VAddr page = start; page < end;) {
@@ -1167,9 +1205,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
                 const VAddr range_end = address + range_size;
                 const auto flush_run = [&](VAddr run_end) {
                     if (run_end > run_start) {
-                        gpu_modified_ranges.ForEachInRange(run_start, run_end - run_start,
-                                                           add_download);
-                        hot_runs.emplace_back(run_start, run_end - run_start);
+                        take_run(run_start, run_end);
                         ++islands;
                     }
                 };
@@ -1318,6 +1354,9 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
     for (const auto& [run_addr, run_size] : hot_runs) {
         memory_tracker->UnmarkRegionAsGpuModified(run_addr, run_size);
         ClearExactWritePagesInner(run_addr, run_size);
+    }
+    if (readback_stats_enabled && kept_marked_bytes != 0) {
+        readback_gather_kept.fetch_add(kept_marked_bytes, std::memory_order_relaxed);
     }
     // Every island in the window was written back (or stale-skipped), so its fully covered
     // 64 KiB groups are current at their write ticks.
@@ -1589,7 +1628,8 @@ void BufferCache::ReportReadbackStats() {
     const u64 staging_bytes = readback_staging_bytes.exchange(0, std::memory_order_relaxed);
     std::printf("Buffer readbacks (5 s): requests %llu (%llu empty), full-arena batches %llu, "
                 "limit fallbacks %llu, GPU completions %llu, ranges %llu, copied %.2f MiB, "
-                "staging %.2f MiB; hot regions %llu (%.2f MiB, %.2f MiB CPU-written skipped)\n",
+                "staging %.2f MiB; hot regions %llu (%.2f MiB, %.2f MiB CPU-written skipped); "
+                "%.2f MiB of neighbour pages left marked (no range of their own)\n",
                 static_cast<unsigned long long>(requests),
                 static_cast<unsigned long long>(empty_requests),
                 static_cast<unsigned long long>(full_batches),
@@ -1599,7 +1639,8 @@ void BufferCache::ReportReadbackStats() {
                 staging_bytes / 1048576.0,
                 static_cast<unsigned long long>(readback_hot_regions.exchange(0)),
                 readback_hot_bytes.exchange(0) / 1048576.0,
-                readback_hot_skipped.exchange(0) / 1048576.0);
+                readback_hot_skipped.exchange(0) / 1048576.0,
+                readback_gather_kept.exchange(0) / 1048576.0);
     if (TlgStats::write_attrib) {
         const u64 compared =
             TlgStats::download_compared_bytes.exchange(0, std::memory_order_relaxed);
