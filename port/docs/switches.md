@@ -244,7 +244,8 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_VKB_XBOX_PAD` | `0` = off (default on) | debug | The new engine swaps the game's pad button pictures for Xbox ones when Xbox icons are on; `0` = no swap. |
 | `TLG_ANISO` | 0, 2, 4, 8 or 16 (0 = the game's own filter) | player | Overrides tlg.ini `aniso`: texture anisotropy. |
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
-| `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the column cap Lua then loads instead). |
+| `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the beam slide-turn wait of the settings tick still runs). |
+| `TLG_LEGACY_COLUMN_CAP` | value starting with `1` = on (default off) | debug | Beam slide turns (issue #120, work issue 361): the old s14-only 30 FPS cap (only while the Lua frame-rate rules are off) instead of the wait at Trico's turn planner on every beam at every frame rate. |
 | `TLG_SHADOW_SCALE` | 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value. |
 
 ## GPU memory: buffers, textures, readbacks
