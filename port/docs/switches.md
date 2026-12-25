@@ -248,6 +248,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_LEGACY_GATHER_UNMARK` | value starting with `1` = on (default off) | debug | Black wall patches (live issue 118, work issue 354): the old rule, where a hot or gathered readback run cleared the GPU mark of its whole run, also of pages a deferred readback still had to write back (normal renderer only; buffer_cache.cpp). |
 | `TLG_LEGACY_COLUMN_CAP` | value starting with `1` = on (default off) | debug | Beam slide turns (issue #120, work issue 361): the old s14-only 30 FPS cap (only while the Lua frame-rate rules are off) instead of the wait at Trico's turn planner on every beam at every frame rate. |
 | `TLG_SHADOW_SCALE` | 0, 1, 2 or 4 (1) | player | Overrides tlg.ini `shadow_scale`: shadow map size 2048 times this value; 0 = 1024 (half, new engine only; the Classic renderer keeps 2048). |
+| `TLG_LEGACY_LOWEND_SHADOW` | `1` = old; unset/other = new (default new) | test | The Low-end PC preset (and the Steam Deck entry built on it) sets Shadow resolution 1024 (`shadow_scale=0`, issue 373); `1` keeps the game's 2048 in that preset (launcher and in-game menu alike). |
 
 ## GPU memory: buffers, textures, readbacks
 

@@ -19,6 +19,7 @@ apply_targets), so an imported file behaves like a full preset.
 """
 import json
 import math
+import os
 import time
 from collections import namedtuple
 from pathlib import Path
@@ -58,15 +59,21 @@ GAME_STOCK = {**GAME_RECOMMENDED, 'dlaa': '0', 'sharpen': '0', 'lod_bias': '0', 
 # distance, +3-10% FPS on a 4-core stand-in, hardly visible (user's live A/B 2026-11-16), and Lite
 # shadows (closest shadow layer left out, +6% in one stand-in run, look approved 2026-11-16). Built in
 # on both sides (tlg_settings.cpp ReadPresets); it keeps the player's resolution and frame rate.
+# Issue 373: also shadow maps at 1024 (shadow_scale 0, half the game's 2048; the new engine only, the
+# Classic renderer keeps 2048): +3 to 11% FPS on a weak AMD laptop chip, the most at low render sizes.
+# TLG_LEGACY_LOWEND_SHADOW=1 keeps the game's 2048 in this preset (the old Low-end PC), read the same
+# way by the in-game menu (tlg_settings.cpp ReadPresets).
 LOWEND_NAME = 'Low-end PC'
-GAME_LOWEND = {**GAME_STOCK, 'shadow_distance': '50', 'shadow_lite': '1'}
+LOWEND_SHADOW_1024 = os.environ.get('TLG_LEGACY_LOWEND_SHADOW', '') != '1'
+GAME_LOWEND = {**GAME_STOCK, 'shadow_distance': '50', 'shadow_lite': '1',
+               **({'shadow_scale': '0'} if LOWEND_SHADOW_1024 else {})}
 # Steam Deck: two launcher-only entries in the preset list (the in-game menu cannot change the
 # engine; it changes the resolution only through its own Resolution row, issue 368). Both run the Arico Engine (renderer 'vulkan') at 1280x800 with the
 # game's own 30 FPS, the Low-end PC look with ambient occlusion and the far landscape kept, motion
 # blur off, shadow timing on, and the Steam Deck pair of debug flags (DECK_FLAGS). They differ in
 # the upscaler, both at Quality (854x534 drawn): FSR 3.1 has the higher FPS (38.0 vs 34.6 average
 # over 20 scenes, 12-17), FSR 4 the cleaner picture. Frame generation off (too low a base rate),
-# shadows at the game's own size and no texture pack (from Low-end PC).
+# shadows at 1024 (from Low-end PC, issue 373) and no texture pack.
 DECK_SETTINGS = {'resolution': '1280x800', 'frame_rate': '30', 'renderer': 'vulkan'}
 # Set by a Deck entry too, but the player may change them and keep the entry (not part of on_deck).
 DECK_DEFAULTS = {'display_mode': 'Fullscreen'}
