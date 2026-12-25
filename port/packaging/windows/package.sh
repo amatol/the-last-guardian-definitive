@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Builds dist/$PORT_SLUG-windows-x86_64.zip after `bash build.sh` in an MSYS2 CLANG64 shell:
 # "$PORT_NAME.exe" (the Tk launcher, frozen with PyInstaller by packaging/launcher.spec, so
-# players need no Python or Tk), "$PORT_NAME (beta launcher).exe" (the new PySide6 + QML launcher,
-# launcher-qml, in the same folder),
+# players need no Python or Tk),
 # "Play $PORT_NAME.exe" (starts the game with the saved settings), out/tlg-probe.exe with
 # the CLANG64 DLLs it loads, the preparation scripts and the player README. No game or console
 # file may ship. Freezing uses a Windows Python 3.10+ (python.org or actions/setup-python;
@@ -28,7 +27,7 @@ if [[ ! -x out/pyenv/Scripts/python.exe ]]; then
     "$python" -m venv out/pyenv
 fi
 out/pyenv/Scripts/python.exe -m pip install -q --disable-pip-version-check pyinstaller==6.22.3 iced-x86==1.21.0 \
-    -r launcher-qml/requirements.txt   # the beta launcher (PySide6 + QML, Pillow)
+    Pillow   # the Tk launcher's home picture and window icon
 hidden=()
 for module in argparse base64 collections hashlib json re shutil struct tempfile xml.etree.ElementTree \
               urllib.request runpy multiprocessing ctypes.wintypes msvcrt iced_x86; do
@@ -36,9 +35,9 @@ for module in argparse base64 collections hashlib json re shutil struct tempfile
 done
 # One folder with the launcher; native Windows paths go to the spec in the
 # environment (it joins them with pathlib), the icon is the same .ico as before.
-# The new launcher (launcher-qml) goes into the same folder as "$PORT_NAME (beta launcher).exe".
+# The QML launcher (launcher-qml) is not packaged (owner 2026-12-26).
 TLG_SPEC_NAME=$PORT_NAME TLG_SPEC_ROOT=$(cygpath -w "$PWD") TLG_SPEC_ICON=$(cygpath -w "$PWD/launcher/$PORT_ICON.ico") \
-TLG_SPEC_TK=$PORT_LAUNCHER TLG_SPEC_HIDDEN="${hidden[*]}" TLG_SPEC_QML=$(cygpath -w "$PWD/launcher-qml") \
+TLG_SPEC_TK=$PORT_LAUNCHER TLG_SPEC_HIDDEN="${hidden[*]}" \
     out/pyenv/Scripts/python.exe -m PyInstaller --noconfirm --clean --log-level WARN \
     --distpath out/pyi-dist --workpath out/pyi-work "$(cygpath -w "$PWD/packaging/launcher.spec")"
 
