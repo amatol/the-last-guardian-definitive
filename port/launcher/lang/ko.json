@@ -589,8 +589,7 @@
     "launcher.renderer_vulkan": "Arico Engine (신규)",
     "launcher.arico_notice_title": "Arico Engine",
     "launcher.arico_notice": "이제 게임이 새 렌더러인 Arico Engine으로 시작됩니다. 다른 설정은 그대로입니다.\n\n화면이 이상하거나 느리게 돌아가면 언제든 되돌릴 수 있습니다: {video} 페이지, {renderer}: {default}. 고칠 수 있도록 로그와 함께 문제를 알려 주세요.",
-    "launcher.renderer_hint": "클래식 엔진 (유지 관리 모드): 모든 그래픽 옵션이 있는 렌더러로, PS4의 그래픽 작업을 그래픽 카드에서 재현합니다. 수정은 계속되지만 새 기능은 추가되지 않습니다.\n\nArico Engine (기본값): 게임 자체의 렌더 호출에서 자체 Vulkan 코드로 바로 그리는 새 엔진입니다. PS4 그래픽 작업을 만들고 재현하지 않으므로 프로세서 작업이 줄어듭니다. DLAA, FSR 3.1, FSR 4, TAA, XeSS, 프레임 생성, 앰비언트 오클루전, 그림자 타이밍을 지원합니다. 아직 미지원(회색): HDR, 샤프닝, 텍스처 팩, 그림자 해상도, LOD 바이어스, 비등방성 필터링, 메모리 스위치. 전환하려면 게임을 다시 시작하세요. 프리셋 목록의 Steam Deck 항목은 이것을 선택합니다.\n\nArico Engine은 @thearturord의 작품입니다. 엄청난 노력이 들어갔고, 그만큼 훌륭한 결과를 냈습니다.",
-    "launcher.renderer_note": "회색 옵션은 아직 Arico Engine에서 사용할 수 없습니다."
+    "launcher.renderer_hint": "클래식 엔진 (유지 관리 모드): 모든 그래픽 옵션이 있는 렌더러로, PS4의 그래픽 작업을 그래픽 카드에서 재현합니다. 수정은 계속되지만 새 기능은 추가되지 않습니다.\n\nArico Engine (기본값): 게임 자체의 렌더 호출에서 자체 Vulkan 코드로 바로 그리는 새 엔진입니다. PS4 그래픽 작업을 만들고 재현하지 않으므로 프로세서 작업이 줄어듭니다. DLAA, FSR 3.1, FSR 4, TAA, XeSS, 프레임 생성, 앰비언트 오클루전, 그림자 타이밍을 지원합니다. 아직 미지원(회색): HDR, 샤프닝, 텍스처 팩, 그림자 해상도, LOD 바이어스, 비등방성 필터링, 메모리 스위치. 전환하려면 게임을 다시 시작하세요. 프리셋 목록의 Steam Deck 항목은 이것을 선택합니다.\n\nArico Engine은 @thearturord의 작품입니다. 엄청난 노력이 들어갔고, 그만큼 훌륭한 결과를 냈습니다."
   },
   "items": {
     "menu:sharpen": {

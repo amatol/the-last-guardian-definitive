@@ -584,7 +584,6 @@
     "launcher.arico_notice_title": "Arico Engine",
     "launcher.arico_notice": "Das Spiel startet jetzt mit der Arico Engine, einem neuen Renderer. Deine anderen Einstellungen bleiben, wie sie waren.\n\nWenn etwas falsch aussieht oder schlecht läuft, kannst du jederzeit zurückwechseln: Seite {video}, {renderer}: {default}. Bitte melde das Problem mit dem Log, damit es behoben werden kann.",
     "launcher.renderer_hint": "Klassische Engine (Wartungsmodus): der Renderer mit allen Grafikoptionen, der die Grafikarbeit der PS4 auf deiner Grafikkarte nachspielt. Er bekommt noch Fehlerbehebungen, aber keine neuen Funktionen.\n\nArico Engine (Standard): eine neue Engine, die direkt aus den eigenen Renderaufrufen des Spiels mit eigenem Vulkan-Code zeichnet. Die PS4-Grafikarbeit wird also nie erzeugt und nachgespielt, das spart Prozessorarbeit. Sie hat DLAA, FSR 3.1, FSR 4, TAA und XeSS, Frame Generation, Umgebungsverdeckung und Schattentiming. Noch nicht: HDR, Schärfen, Texturpakete, Schattenauflösung, LOD-Bias, anisotrope Filterung und die Speicherschalter (ausgegraut). Zum Wechseln das Spiel neu starten. Die Steam-Deck-Einträge in der Vorgabenliste wählen sie.\n\nDie Arico Engine ist das Werk von @thearturord. In sie ist sehr viel Arbeit geflossen, mit großartigen Ergebnissen.",
-    "launcher.renderer_note": "Ausgegraute Optionen sind mit der Arico Engine noch nicht verfügbar.",
     "launcher.old_version": "Spielversion {version}: Update 01.03 installieren, ohne es startet das Spiel nicht"
   },
   "items": {

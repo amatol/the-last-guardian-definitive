@@ -584,7 +584,6 @@
     "launcher.arico_notice_title": "Arico Engine",
     "launcher.arico_notice": "游戏现在使用新的渲染器 Arico Engine 启动。你的其他设置保持不变。\n\n如果画面不对或运行不佳，可以随时切换回去：{video} 页面，{renderer}：{default}。请附上日志报告问题，以便修复。",
     "launcher.renderer_hint": "经典引擎（维护模式）：拥有全部图形选项的渲染器，在你的显卡上重放 PS4 的图形工作。它仍会获得修复，但不再增加新功能。\n\nArico Engine（默认）：一个新引擎，用自己的 Vulkan 代码直接从游戏自身的渲染调用进行绘制，因此从不生成和重放 PS4 图形工作，从而节省处理器开销。支持 DLAA、FSR 3.1、FSR 4、TAA 和 XeSS、帧生成、环境光遮蔽和阴影时序。尚不支持（灰色）：HDR、锐化、纹理包、阴影分辨率、LOD 偏移、各向异性过滤和内存开关。切换需重启游戏。预设列表中的 Steam Deck 选项会选择它。\n\nArico Engine 是 @thearturord 的作品。他为此投入了大量心血，成果非常出色。",
-    "launcher.renderer_note": "灰色选项暂不支持 Arico Engine。",
     "launcher.old_version": "游戏版本 {version}：请安装 01.03 更新，没有它游戏无法启动"
   },
   "items": {

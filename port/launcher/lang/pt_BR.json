@@ -582,7 +582,6 @@
     "launcher.arico_notice_title": "Arico Engine",
     "launcher.arico_notice": "O jogo agora inicia com a Arico Engine, um renderizador novo. Suas outras configurações continuam como estavam.\n\nSe algo parecer errado ou rodar mal, você pode voltar a qualquer momento: página {video}, {renderer}: {default}. Relate o problema com o log para que possa ser corrigido.",
     "launcher.renderer_hint": "Motor clássico (modo de manutenção): o renderizador com todas as opções gráficas, que reproduz o trabalho gráfico do PS4 na sua placa de vídeo. Ainda recebe correções, mas não novos recursos.\n\nArico Engine (padrão): um novo motor que desenha direto das próprias chamadas de renderização do jogo com seu próprio código Vulkan, então o trabalho gráfico do PS4 nunca é gerado nem reproduzido, o que poupa trabalho do processador. Tem DLAA, FSR 3.1, FSR 4, TAA e XeSS, geração de quadros, oclusão ambiente e ritmo das sombras. Ainda não: HDR, nitidez, pacotes de texturas, resolução das sombras, viés de LOD, filtragem anisotrópica e as chaves de memória (em cinza). Reinicie o jogo para trocar. As entradas do Steam Deck na lista de predefinições o escolhem.\n\nO Arico Engine é obra de @thearturord. Muito trabalho foi investido nele, com ótimos resultados.",
-    "launcher.renderer_note": "Opções em cinza ainda não estão disponíveis com o Arico Engine.",
     "launcher.old_version": "Versão do jogo {version}: instale a atualização 01.03, o jogo não inicia sem ela"
   },
   "items": {

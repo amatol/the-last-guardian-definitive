@@ -238,7 +238,6 @@ TEXT = {
                       '(greyed out). Restart the game to switch. The Steam Deck entries in the preset list pick it.\n\n'
                       'The Arico Engine is the work of @thearturord. A great deal of effort went into it, with great '
                       'results.'),
-    'renderer_note': 'Greyed options are not available with the Arico Engine yet.',
     'renderer_disabled': 'disabled',
     'gpu_auto': 'Automatic (most video memory)',
     'monitor': 'Monitor',
@@ -2189,9 +2188,6 @@ class Launcher:
     def apply_renderer(self):
         """Greys the default renderer's options while the backend is picked (the rows' own rules apply otherwise)."""
         if not tlg_run.backend_on(self.settings):
-            note = getattr(self, 'renderer_note', None)
-            if note is not None and note.winfo_exists():
-                note.grid_remove()
             if getattr(self, 'disabled_labels', None):
                 self.show_disabled_labels(False)
             return
@@ -2206,9 +2202,6 @@ class Launcher:
             alive.append(widget)
         self.their_widgets = alive
         self.show_disabled_labels(True)
-        note = getattr(self, 'renderer_note', None)
-        if note is not None and note.winfo_exists():
-            note.grid()
 
     def renderer_changed(self):
         """Renderer picked: their options greyed, or back under their own rules (the rows read tlg.ini again).
@@ -2675,8 +2668,6 @@ class Launcher:
         self.combo(video, 5, 'renderer', tlg_run.RENDERERS, lambda k: self.t('renderer_' + k),
                    on_change=self.renderer_changed)
         self.hint(video, 5, 2, 'renderer_hint')
-        self.renderer_note = ttk.Label(video, text=self.t('renderer_note'), foreground=MUTED, wraplength=320)
-        self.renderer_note.grid(row=6, column=0, columnspan=2, sticky='w')
         self.combo(video, 7, 'frame_rate', tlg_run.FRAME_RATES, lambda k: self.t(f'fps_{k}'),
                    on_change=lambda: (self.update_fg(), self.refresh_status()))
         self.hint(video, 7, 2, 'fps_hint')
