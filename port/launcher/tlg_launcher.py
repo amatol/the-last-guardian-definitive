@@ -871,20 +871,6 @@ def video_choice(old, method, quality, aa):
     return preset, METHODS[method][1]
 
 
-def backend_video_choice(old, method, quality, aa):
-    """(preset, upscaler) for a pick in the three rows with the Arico Engine, as its in-game menu (work
-    issue 188): all three rows are usable and the Anti-aliasing row names the upscaler too. A changed
-    Anti-aliasing row sets the upscaler and keeps the render size (Off, Game's own and TAA draw at the
-    output size); otherwise the method and quality rows count, as video_choice."""
-    old_preset, old_upscaler = old
-    values = [value for _, value in AA_CHOICES]
-    shown = values.index(old_upscaler) if old_upscaler in values else 0
-    if 0 <= aa < len(values) and aa != shown:
-        upscaler = values[aa]
-        return (0 if upscaler in ('none', 'off', 'taa') else old_preset), upscaler
-    return video_choice(old, method, quality, shown)
-
-
 COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
                 'color_saturation': (0.0, 2.0), 'color_gamma': (0.5, 2.0)}
 # Graphics dialog: the in-game menu's HDR, Enhancements and Game effects, same tlg.ini keys
@@ -2299,9 +2285,8 @@ class Launcher:
         choices = AA_CHOICES
         values = [value for _, value in choices]
         self.aa_box.configure(state='readonly', values=[self.t(label) for label, _ in choices])
-        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10). With the Arico Engine the row
-        # stays usable, showing the stored choice (DLSS as DLAA): with a method it names the upscaler (work issue 188).
-        free = method == METHOD_OFF or tlg_run.backend_on(self.settings)
+        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10), with both renderers (owner 12-26).
+        free = method == METHOD_OFF
         self.aa_box.current(values.index(upscaler) if free and upscaler in values else 0)
         if not free:
             self.aa_box.configure(state='disabled')
@@ -3731,13 +3716,9 @@ class Launcher:
         picked = modes[self.fg_box.current()] if 0 <= self.fg_box.current() < len(modes) else 0
         if not fg_blocked(self.settings, current_ini) and picked != fg_shown(self.settings, current_ini):
             values['frame_generation'] = picked
-        if tlg_run.backend_on(self.settings):
-            # the Arico Engine upscales too (work issue 188): all three rows count, as in its in-game menu
-            preset, upscaler = backend_video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
-                                                    self.aa_box.current())
-        else:
-            preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
-                                            self.aa_box.current())
+        # both renderers alike (owner 12-26): the Arico Engine upscales too (work issue 188)
+        preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
+                                        self.aa_box.current())
         # XeSS is Windows only: off Windows the pick is refused (the in-game menu greys it out;
         # a Tk list cannot grey one entry), the rows go back and the note says why.
         refused = upscaler == 'xess' and sys.platform != 'win32'

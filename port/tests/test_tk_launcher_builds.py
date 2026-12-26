@@ -66,6 +66,7 @@ class TkLauncherBuilds(unittest.TestCase):
             app.method_box.event_generate('<<ComboboxSelected>>')
             root.update()
             self.assertFalse(app.quality_box.instate(['disabled']))   # quality: free once a method is picked
+            self.assertTrue(app.aa_box.instate(['disabled']))         # anti-aliasing: the upscaler's own, as the Classic Engine
             box.current(values.index('default'))
             box.event_generate('<<ComboboxSelected>>')
             root.update()

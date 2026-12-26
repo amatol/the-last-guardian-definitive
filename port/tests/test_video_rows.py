@@ -1,39 +1,34 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The launcher's three video rows (Upscale method, Upscale quality, Anti-aliasing) with the Arico Engine:
-all three are usable, as in its in-game menu (work issue 188), and a pick lands in tlg.ini preset/upscaler."""
+"""The launcher's three video rows (Upscale method, Upscale quality, Anti-aliasing) and what a pick writes to
+tlg.ini preset/upscaler. The Arico Engine uses the very same rows and rules as the Classic Engine (owner 12-26):
+an upscale method upscales (work issue 188) and greys the Anti-aliasing row; with method Off that row picks."""
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'launcher'))
 
-from tlg_launcher import AA_CHOICES, METHOD_OFF, METHODS, backend_video_choice  # noqa: E402
+from tlg_launcher import AA_CHOICES, METHOD_OFF, METHODS, video_choice  # noqa: E402
 
 M = [value for _, value in METHODS]
 A = [value for _, value in AA_CHOICES]
 
 
-class BackendVideoRows(unittest.TestCase):
+class VideoRows(unittest.TestCase):
     def test_picking_an_upscale_method_upscales(self):
-        # native FSR 4 AA, method row set to FSR 4: Quality (preset 1), upscaler FSR 4
-        self.assertEqual(backend_video_choice((0, 'fsr4'), M.index('fsr4'), -1, A.index('fsr4')), (1, 'fsr4'))
-        # native DLAA, method row set to FSR 4 (the AA row still shows DLAA): FSR 4 upscaling
-        self.assertEqual(backend_video_choice((0, 'dlss'), M.index('fsr4'), -1, A.index('dlss')), (1, 'fsr4'))
+        # native DLAA, method row set to FSR 4: FSR 4 at Quality (preset 1)
+        self.assertEqual(video_choice((0, 'dlss'), M.index('fsr4'), -1, A.index('dlss')), (1, 'fsr4'))
 
     def test_quality_row_sets_the_render_size(self):
-        self.assertEqual(backend_video_choice((1, 'fsr4'), M.index('fsr4'), 2, A.index('fsr4')), (3, 'fsr4'))
+        self.assertEqual(video_choice((1, 'fsr4'), M.index('fsr4'), 2, 0), (3, 'fsr4'))
 
-    def test_method_off_draws_at_the_output_size(self):
-        self.assertEqual(backend_video_choice((2, 'fsr4'), METHOD_OFF, 1, A.index('fsr4')), (0, 'fsr4'))
+    def test_aa_row_does_not_count_while_an_upscaler_is_the_method(self):
+        # the greyed row shows Off (index 0): the upscaler stays
+        self.assertEqual(video_choice((2, 'fsr4'), M.index('fsr4'), 1, 0), (2, 'fsr4'))
 
-    def test_anti_aliasing_row_switches_the_upscaler_and_keeps_the_size(self):
-        self.assertEqual(backend_video_choice((2, 'fsr4'), M.index('fsr4'), 1, A.index('dlss')), (2, 'dlss'))
-        # at the output size it stays the anti-aliasing
-        self.assertEqual(backend_video_choice((0, 'dlss'), METHOD_OFF, -1, A.index('fsr3')), (0, 'fsr3'))
-
-    def test_aa_kinds_without_upscaling_go_to_the_output_size(self):
-        for kind in ('none', 'off', 'taa'):
-            self.assertEqual(backend_video_choice((2, 'fsr4'), M.index('fsr4'), 1, A.index(kind)), (0, kind), kind)
+    def test_method_off_draws_at_the_output_size_and_the_aa_row_picks(self):
+        self.assertEqual(video_choice((0, 'dlss'), METHOD_OFF, -1, A.index('fsr3')), (0, 'fsr3'))
+        self.assertEqual(video_choice((0, 'dlss'), METHOD_OFF, -1, A.index('none')), (0, 'none'))
 
 
 if __name__ == '__main__':
