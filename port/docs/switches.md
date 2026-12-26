@@ -246,7 +246,7 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_VKB_JITTER_VIEWPORT` | `1` = on (default off) | debug | The AA jitter as a viewport shift again (the old way, for A/B against the clip-space jitter of issue #66). |
 | `TLG_VKB_PAR_ARENA_BOUND` | `0` = off (default on) | debug | Sizes a G-buffer worker pass's arena from its own content (issue 323); `0` sizes it from the view's last need, as before. |
 | `TLG_VKB_PIPELINE_CACHE_FILE` | `0` = off (default on) | debug | Keeps the driver's pipeline cache on disk in the user's cache folder; `0` makes every pipeline from nothing at each start. |
-| `TLG_VKB_XBOX_PAD` | `0` = off (default on) | debug | The new engine swaps the game's pad button pictures for Xbox ones when Xbox icons are on; `0` = no swap. |
+| `TLG_VKB_XBOX_PAD` | `0` = off (default on) | debug | The new engine swaps the game's pad button pictures for Xbox or keyboard and mouse ones when those icons are on; `0` = no swap (keyboard hints then show no keys). |
 | `TLG_ANISO` | 0, 2, 4, 8 or 16 (0 = the game's own filter) | player | Overrides tlg.ini `aniso`: texture anisotropy. |
 | `TLG_BRIDGE_CATCH_REACH` | metres, above 1.1 and below 10 (unset = the game's 1.1) | test | Widens the distance in the bridge scene's Lua at which Trico catches the boy. |
 | `TLG_GAME_HOOKS` | `0` = off (default on) | debug | Old renderer: the game-logic fixes (Lua frame-rate rules and their hooks); 0 leaves them out (the beam slide-turn wait of the settings tick still runs). |
