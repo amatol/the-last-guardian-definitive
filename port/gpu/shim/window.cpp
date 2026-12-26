@@ -1,6 +1,7 @@
 // tlg: SDL3 window for the Vulkan swapchain (X11 or Wayland).
 #include <chrono>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +15,7 @@
 #include "sdl_window.h"
 #include "tlg_fun.h"
 #include "tlg_overlay.h"
+#include "../../src/deck_echo.h"
 #include "../../src/runtime_menu.h"
 #include "tlg_graphics.h"
 #include "tlg_settings.h"
@@ -22,6 +24,7 @@
 namespace {
 std::mutex mouse_mutex;
 TlgGpuMouse mouse_state{}; // window thread adds, the pad (runtime_pad.c) takes
+std::atomic<bool> deck_echo_on{}; // DropDeckEcho's state for the pad
 
 u32 MouseBit(u8 button) {
     return button >= 1 && button <= 32 ? 1u << (button - 1) : 0;
@@ -34,6 +37,10 @@ extern "C" void tlggpu_mouse_take(TlgGpuMouse* out) {
     mouse_state.dx = mouse_state.dy = 0.0f;
     mouse_state.pressed = 0;
     mouse_state.wheel_up = mouse_state.wheel_down = mouse_state.wheel_left = mouse_state.wheel_right = 0;
+}
+
+extern "C" int tlggpu_deck_echo(void) {
+    return deck_echo_on.load(std::memory_order_relaxed);
 }
 
 // tlg: the monitor the game opens on (launcher: Video > Monitor). TLG_DISPLAY is its name as SDL
@@ -244,6 +251,75 @@ bool WindowSDL::HandleMouse(const SDL_Event& event) {
     }
 }
 
+// The Deck's controls arrive as a gamepad and, through Steam's desktop layout, as keys and mouse
+// (src/deck_echo.h). Releases always pass, so nothing stays held. TLG_DECK_ECHO=0 turns this off.
+bool WindowSDL::DropDeckEcho(const SDL_Event& event) {
+    static const bool enabled = [] {
+        const char* env = std::getenv("TLG_DECK_ECHO");
+        return !(env && *env == '0');
+    }();
+    if (!enabled) {
+        return false;
+    }
+    static DeckEcho echo{};
+    static SDL_JoystickID deck = 0;
+    const bool was_on = echo.on;
+    const u64 now = SDL_GetTicks();
+    bool drop = false;
+    switch (event.type) {
+    case SDL_EVENT_GAMEPAD_ADDED:
+        if (SDL_GetGamepadVendorForID(event.gdevice.which) == DECK_VENDOR &&
+            SDL_GetGamepadProductForID(event.gdevice.which) == DECK_PRODUCT) {
+            deck = event.gdevice.which;
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        if (deck && event.gdevice.which == deck) {
+            deck = 0;
+            echo = DeckEcho{};
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (deck && event.gbutton.which == deck && event.gbutton.button < 48) {
+            deck_echo_pad(&echo, now, event.gbutton.button, event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (deck && event.gaxis.which == deck && event.gaxis.axis < 16) {
+            const int value = event.gaxis.value;
+            deck_echo_pad(&echo, now, 48u + event.gaxis.axis, value > DECK_AXIS_ACTIVE || value < -DECK_AXIS_ACTIVE);
+        }
+        break;
+    case SDL_EVENT_KEY_DOWN:
+        if (text_active && event.key.key != SDLK_RETURN && event.key.key != SDLK_ESCAPE) {
+            break; // Steam's on-screen keyboard types the name
+        }
+        drop = deck_echo_key(&echo, now, event.key.scancode, event.key.repeat);
+        break;
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+        drop = echo.on;
+        break;
+    default:
+        break;
+    }
+    if (echo.on != was_on) {
+        deck_echo_on = echo.on;
+        if (echo.on) {
+            mouse_released = false; // Steam's Esc (B) may have come before the button itself
+            std::scoped_lock lock{mouse_mutex};
+            const int captured = mouse_state.captured;
+            mouse_state = TlgGpuMouse{};
+            mouse_state.captured = captured;
+        }
+        std::printf("Input: %s\n", echo.on ? "Steam Deck controls in use, Steam's desktop keys and mouse are ignored"
+                                           : "keyboard and mouse in use");
+    }
+    return drop;
+}
+
 void WindowSDL::UpdateMouseCapture() {
     const bool want = TlgSettings::Get().mouse_enabled && focused && !mouse_released &&
                       !TlgOverlay::CapturesInput();
@@ -381,6 +457,9 @@ bool WindowSDL::PollEvents() {
     }
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        if (DropDeckEcho(event)) {
+            continue;
+        }
         if (text_active && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
             std::scoped_lock lock{text_mutex};
             if (event.type == SDL_EVENT_TEXT_INPUT) {

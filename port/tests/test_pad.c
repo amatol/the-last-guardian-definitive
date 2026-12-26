@@ -25,6 +25,8 @@ void tlggpu_mouse_take(TlgGpuMouse *m) {
     test_mouse.dx=test_mouse.dy=0; test_mouse.pressed=0;
     test_mouse.wheel_up=test_mouse.wheel_down=test_mouse.wheel_left=test_mouse.wheel_right=0;
 }
+static int deck_echo;
+int tlggpu_deck_echo(void) { return deck_echo; }
 static TlgGpuInputSettings test_input={1,0,1.0f,""};
 void tlggpu_input_settings(TlgGpuInputSettings *s) { *s=test_input; }
 uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *name) {
@@ -268,6 +270,15 @@ int main(void) {
     data=read_pad();
     assert(data.buttons & BTN_SQUARE);
     test_mouse.held=0;
+    /* The Steam Deck's controls in Desktop Mode: Steam's mouse copy of them is not read. */
+    deck_echo=1;
+    test_mouse.held=1u<<1; test_mouse.dx=96;
+    usleep(20000);
+    data=read_pad();
+    assert(data.buttons==0 && data.right_x==128);
+    deck_echo=0;
+    test_mouse.held=0; test_mouse.dx=0;
+    data=read_pad();
     /* The wheel is free by default; mapped, each notch is one press. */
     key_map.entries[key_map.count++]=(ButtonSource){WHEEL_DOWN,BTN_DOWN};
     test_mouse.wheel_down=2;

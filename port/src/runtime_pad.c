@@ -751,7 +751,8 @@ static void sample_host(PadData *d) {
     d->timestamp=now_us();
     SDL_Gamepad *g=current_gamepad();
     if (tlggpu_overlay_captures_input()) return; /* settings menu open: neutral input */
-    const bool *k=SDL_WasInit(SDL_INIT_VIDEO) ? SDL_GetKeyboardState(NULL) : NULL;
+    /* Steam Deck in Desktop Mode: Steam plays the Deck's controls as keys and mouse too (deck_echo.h). */
+    const bool *k=SDL_WasInit(SDL_INIT_VIDEO) && !tlggpu_deck_echo() ? SDL_GetKeyboardState(NULL) : NULL;
     load_button_maps();
     if (injected_device>=0) { set_device(injected_device); injected_device=-1; }
     if (input_device<0 && !g) set_device(1); /* no controller at all: keyboard pictures */
