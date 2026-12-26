@@ -8,6 +8,7 @@
 #include "native/native_vkb_indexed.h"
 #include "native/native_gpu_read_trap.h"
 #include "native/native_desc.h"
+#include "native/native_device.h"
 #include "native/native_tsharp_watch.h"
 #include "native/native_vkb_util.h"
 
@@ -4344,6 +4345,16 @@ bool TextureMapWritten(u64 texture_id, u32 subresource, const u8* data, u32 row_
     return true;
 }
 
+/// A texture and why its contents were refused, for the event log
+static std::string RefusedTexture(u64 texture_id, vk::Format format, u64 payload_bytes, const char* reason) {
+    NativeDevice::Object res;
+    if (!NativeDevice::Lookup(texture_id, res)) {
+        return fmt::format("{} (unknown texture, image format {})", reason, vk::to_string(format));
+    }
+    return fmt::format("{} (dxgi format {}, image format {}, {}x{}, {} mips, {} layers, {} payload bytes)", reason, res.format, vk::to_string(format), res.width, res.height,
+                       res.mips, res.layers, payload_bytes);
+}
+
 static void UploadCpuWritten(u64 texture_id, u32 subresource, std::span<const u8> payload) {
     if (!On() || !device_ready) {
         return;
@@ -4369,7 +4380,7 @@ static void UploadCpuWritten(u64 texture_id, u32 subresource, std::span<const u8
         phantom = A18::IsPhantom(img.address);
     }
     if (phantom && payload.empty()) { // A18 step 2: its contents come only from its file payload
-        A18::CountGuestReadRefused();
+        A18::CountGuestReadRefused(RefusedTexture(texture_id, format, 0, "no file payload"));
         return;
     }
     c_reupload_wanted.fetch_add(1, std::memory_order_relaxed);
@@ -4407,7 +4418,7 @@ static void UploadCpuWritten(u64 texture_id, u32 subresource, std::span<const u8
         }
     }
     if (phantom) { // A18 step 2: the payload upload failed and there is no guest memory to read instead
-        A18::CountGuestReadRefused();
+        A18::CountGuestReadRefused(RefusedTexture(texture_id, format, payload.size(), "payload upload failed"));
         return;
     }
     if (Upload::TextureContents(texture_id, image, format, mips, layers, layout, subresource)) {

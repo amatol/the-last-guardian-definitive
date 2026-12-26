@@ -414,9 +414,9 @@ void CountUpload(bool matched) {
         TLG_RARE("a18_upload_unmatched", "address-less texture upload with no payload");
     }
 }
-void CountGuestReadRefused() {
+void CountGuestReadRefused(const std::string& what) {
     c_refused.fetch_add(1, std::memory_order_relaxed);
-    TLG_RARE("a18_guest_read_refused", "a guest read of an address-less texture was refused");
+    TLG_RARE("a18_guest_read_refused", "a guest read of an address-less texture was refused: {}", what);
 }
 
 namespace {
