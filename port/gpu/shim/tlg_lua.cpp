@@ -1487,6 +1487,14 @@ bool GameEdits(std::string& patched, std::string_view name) {
         for (size_t at = patched.find(Close); at != std::string::npos; at = patched.find(Close, at + 1)) {
             patched.insert(at + Close.size(), " do local f=(loadstring or load)('--TLGPAUSE0') if f then f() end end");
         }
+        // How much the Controls screen shows, for our Xbox and keyboard pictures of it.
+        static constexpr std::string_view Guide = ".guideProgressNumber = ";
+        for (size_t at = patched.find(Guide); at != std::string::npos; at = patched.find(Guide, at + 1)) {
+            const size_t digit = at + Guide.size();
+            if (digit < patched.size() && patched[digit] >= '0' && patched[digit] <= '9') {
+                patched.insert(digit + 1, std::string(" do local f=(loadstring or load)('--TLGGUIDE") + patched[digit] + "') if f then f() end end");
+            }
+        }
         // The PC Settings row ends the pause (its own end request) at the menu's next tick.
         static constexpr std::string_view Update = "Update = function(self)";
         if (const size_t at = patched.find(Update); at != std::string::npos) {
@@ -2048,6 +2056,12 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
         if (!open && door_pause_ending) {
             door_pause_ending = false;
             tlg_door_menu_gone();
+        }
+        return original(L, options, Empty.data(), Empty.size(), name);
+    }
+    if (StartsWith(buffer, size, "--TLGGUIDE")) { // PauseMenuUI.PressPauseButton
+        if (size > 10 && buffer[10] >= '0' && buffer[10] <= '9') {
+            TlgSettings::Get().guide_progress = buffer[10] - '0';
         }
         return original(L, options, Empty.data(), Empty.size(), name);
     }

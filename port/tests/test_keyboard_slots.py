@@ -36,6 +36,27 @@ class KeyboardSlotTests(unittest.TestCase):
                 self.assertIn('TlgKeycaps::Version()', code)
                 self.assertIn('tlg_pad_kbm_controls_dds_end', code)
 
+    def test_every_renderer_has_the_controls_pictures_with_the_mirror(self):
+        """Once the boy has the mirror the Controls screen gets its own Xbox and keyboard pictures and the
+        game's mirror line, which points to where a PlayStation pad has its d-pad, is hidden."""
+        keys = set()
+        for name, path in RENDERERS.items():
+            with self.subTest(name):
+                code = path.read_text(encoding='utf-8')
+                self.assertIn('tlg_pad_xbox_controls_mirror_dds', code)
+                self.assertIn('tlg_pad_kbm_controls_mirror_dds', code)
+                self.assertIn('MirrorControls()', code)
+                keys.add(re.search(r'MirrorLineKey\s*=\s*(0x[0-9a-fA-F\']+)', code)[1].lower().replace("'", ''))
+        self.assertEqual(len(keys), 1)
+
+    def test_the_mirror_pictures_have_the_size_of_the_normal_ones(self):
+        for pad in ('xbox', 'kbm'):
+            normal = (ROOT / f'gpu/assets/pad_{pad}_controls.dds').read_bytes()
+            mirror = (ROOT / f'gpu/assets/pad_{pad}_controls_mirror.dds').read_bytes()
+            self.assertEqual(normal[:148], mirror[:148])
+            self.assertEqual(len(normal), len(mirror))
+            self.assertNotEqual(normal, mirror)
+
     def test_the_slot_counts_agree(self):
         header = (ROOT / 'gpu/shim/tlg_keycaps.h').read_text(encoding='utf-8')
         self.assertEqual(int(re.search(r'constexpr int Slots = (\d+);', header)[1]), guide_slots.SLOTS)

@@ -210,6 +210,12 @@ struct Values {
     /// Not a setting: the keyboard or mouse was used last, not a controller (runtime_pad.c,
     /// tlggpu_input_device).
     std::atomic<bool> input_kbm{false};
+    /// Not a setting: how much the game's Controls screen shows (its guideProgressNumber, set at every
+    /// pause: tlg_lua.cpp "--TLGGUIDE"): 0 = the first buttons, 1 = Call Trico, 2 = the mirror too,
+    /// 3 = all. With the mirror our Controls pictures are others (MirrorControls).
+    std::atomic<int> guide_progress{0};
+    /// The boy has the mirror: the game adds "Equip/Unequip Mirror" and a line to a DualShock's d-pad.
+    bool MirrorControls() const { return guide_progress.load() >= 2; }
     /// What the hints show: 0 = PlayStation pad, 1 = Xbox pad, 2 = keyboard and mouse.
     int IconMode() const {
         const int icons = button_icons.load();

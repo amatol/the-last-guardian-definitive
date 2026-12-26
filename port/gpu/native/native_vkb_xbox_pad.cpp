@@ -30,6 +30,10 @@ extern "C" const unsigned char tlg_pad_xbox_controls_dds[];
 extern "C" const unsigned char tlg_pad_xbox_controls_dds_end[];
 extern "C" const unsigned char tlg_pad_kbm_controls_dds[];
 extern "C" const unsigned char tlg_pad_kbm_controls_dds_end[];
+extern "C" const unsigned char tlg_pad_xbox_controls_mirror_dds[];
+extern "C" const unsigned char tlg_pad_xbox_controls_mirror_dds_end[];
+extern "C" const unsigned char tlg_pad_kbm_controls_mirror_dds[];
+extern "C" const unsigned char tlg_pad_kbm_controls_mirror_dds_end[];
 
 namespace Core::Vkb::XboxPad {
 
@@ -52,6 +56,16 @@ const Picture Pictures[] = {
     {0x9e20a9967275538full, 1920 / 4 * 1088 / 4 * 16, tlg_pad_xbox_controls_dds, tlg_pad_xbox_controls_dds_end, "Controls screen"},
 };
 constexpr size_t PictureCount = sizeof(Pictures) / sizeof(Pictures[0]);
+
+/// The game's line from "Equip/Unequip Mirror" to a DualShock's d-pad on the Controls screen (as vk_texture_pack.cpp MirrorLineKey):
+/// game/textures/ui/gamemenu/sys_option_item_guide_bt_left_line, 230x94 RGBA8, 232x96 in memory.
+constexpr u64 MirrorLineKey = 0x7bac71c57e20175full;
+constexpr u32 MirrorLineWidth = 230, MirrorLineHeight = 94;
+constexpr u64 MirrorLineTopBytes = 232 * 96 * 4;
+
+bool IsRgba8(vk::Format format) {
+    return format == vk::Format::eR8G8B8A8Unorm || format == vk::Format::eR8G8B8A8Srgb || format == vk::Format::eB8G8R8A8Unorm || format == vk::Format::eB8G8R8A8Srgb;
+}
 
 /// Keyboard icons (issue #136): the key of keyboard picture slot n is this | n (as vk_texture_pack.cpp KeycapsKey). A slot is an empty 256x128 BC7 picture
 /// (game/textures/ui/alert/tlg_guide_NN, launcher/guide_slots.py) whose first block carries "TLGK" and the slot number.
@@ -78,6 +92,10 @@ const VkbVulkan::Instance* instance = nullptr;
 enum class Icons { PlayStation, Xbox, Keyboard };
 std::vector<Ours> ours;              ///< the Xbox pictures: made at the first need, never freed (3 MB)
 Ours kbm_controls;                   ///< the Controls screen with keys: made at the first need, never freed
+Ours xbox_controls_mirror;           ///< both Controls screens for after the boy got the mirror: made at the first need, never freed
+Ours kbm_controls_mirror;
+Ours no_line;                        ///< an empty picture, in place of the game's mirror line
+bool mirror = false;                 ///< the boy has the mirror (TlgSettings::MirrorControls), as last read
 Icons setting = Icons::PlayStation;  ///< the icons as last read
 /// The keyboard drawings by slot: made by Tick once a lookup asked for the slot, made again when the player binds other keys
 struct Slot {
@@ -93,7 +111,21 @@ std::atomic<u64> c_keyed{0}, c_hashed{0}, c_unreadable{0}, c_swaps{0}, c_load_fa
 /// refused lookups by reason: no picture for the key (it failed to load), a view of a part of the texture, a format other than BC7, the view could not be made
 std::atomic<u64> c_refused_no_picture{0}, c_refused_part{0}, c_refused_format{0}, c_refused_view_failed{0};
 
+/// The Controls screen with the line to the Xbox d-pad; null when it is not wanted now or could not be made (then the game's own line stays too)
+Ours* MirrorScreen() {
+    Ours& screen = setting == Icons::Keyboard ? kbm_controls_mirror : xbox_controls_mirror;
+    return setting != Icons::PlayStation && mirror && screen.image && no_line.image ? &screen : nullptr;
+}
+
 Ours* Find(u64 key) {
+    if (key == MirrorLineKey) {
+        return MirrorScreen() != nullptr ? &no_line : nullptr;
+    }
+    if (!IsSlot(key) && key != Pictures[0].key) {
+        if (Ours* screen = MirrorScreen()) {
+            return screen;
+        }
+    }
     if (setting == Icons::Keyboard) {
         if (IsSlot(key)) {
             Slot& slot = slots[key & 0xff];
@@ -120,6 +152,9 @@ Ours* Find(u64 key) {
 const char* NameOf(u64 key) {
     if (IsSlot(key)) {
         return "keyboard hint";
+    }
+    if (key == MirrorLineKey) {
+        return "mirror line of the Controls screen";
     }
     for (const Picture& p : Pictures) {
         if (p.key == key) {
@@ -197,6 +232,26 @@ bool Make(Ours& o, const unsigned char* begin, const unsigned char* end, const c
     return true;
 }
 
+/// The pictures for after the boy got the mirror, for the icons now shown (lock held; made once)
+void MakeMirror() {
+    if (no_line.width == 0) {
+        no_line = Ours{.rgba = true, .width = 4, .height = 4, .mips = 1};
+        const std::array<u8, 4 * 4 * 4> empty{};
+        const vk::BufferImageCopy copy{.imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1}, .imageExtent = {4, 4, 1}};
+        no_line.failed = !MakeImage(no_line, empty, {&copy, 1});
+    }
+    const bool keyboard = setting == Icons::Keyboard;
+    Ours& screen = keyboard ? kbm_controls_mirror : xbox_controls_mirror;
+    if (screen.begin == nullptr) {
+        screen.failed = keyboard ? !Make(screen, tlg_pad_kbm_controls_mirror_dds, tlg_pad_kbm_controls_mirror_dds_end, "keyboard Controls screen, mirror")
+                                 : !Make(screen, tlg_pad_xbox_controls_mirror_dds, tlg_pad_xbox_controls_mirror_dds_end, "Controls screen, mirror");
+        if (screen.failed || no_line.failed) {
+            c_load_failed.fetch_add(1, std::memory_order_relaxed);
+            LOG_ERROR(Render_Vulkan, "vkb: the Controls screen with the mirror could not be made: the one without it stays");
+        }
+    }
+}
+
 /// Draws the wanted keyboard slots that have no drawing yet (lock held); true when one was made. A slot without a button set yet is asked for again next frame.
 bool DrawSlots() {
     bool made = false;
@@ -228,8 +283,9 @@ bool On() {
     return on;
 }
 
-bool Candidate(vk::Format format, bool is_2d, u32 layers) {
-    return On() && is_2d && layers == 1 && (format == vk::Format::eBc7UnormBlock || format == vk::Format::eBc7SrgbBlock);
+bool Candidate(vk::Format format, bool is_2d, u32 layers, u32 width, u32 height) {
+    return On() && is_2d && layers == 1 &&
+           (format == vk::Format::eBc7UnormBlock || format == vk::Format::eBc7SrgbBlock || (IsRgba8(format) && width == MirrorLineWidth && height == MirrorLineHeight));
 }
 
 u64 Key(std::span<const u8> top) {
@@ -239,7 +295,7 @@ u64 Key(std::span<const u8> top) {
     }
     // the size of the hashed range is part of the key: a top of another length is none of the game pictures (the texture's described size is not used:
     // the Controls picture is a 1920x1080 texture over 1088 rows of memory)
-    if (std::none_of(std::begin(Pictures), std::end(Pictures), [&](const Picture& p) { return p.top_bytes == top.size(); })) {
+    if (top.size() != MirrorLineTopBytes && std::none_of(std::begin(Pictures), std::end(Pictures), [&](const Picture& p) { return p.top_bytes == top.size(); })) {
         return 0;
     }
     if (top.size() == SlotTopBytes && std::memcmp(top.data() + 10, "TLGK", 4) == 0 && top[14] < TlgKeycaps::Slots) {
@@ -247,6 +303,9 @@ u64 Key(std::span<const u8> top) {
     }
     c_hashed.fetch_add(1, std::memory_order_relaxed);
     const u64 key = XXH3_64bits(top.data(), top.size());
+    if (key == MirrorLineKey) {
+        return key;
+    }
     for (const Picture& p : Pictures) {
         if (p.key == key) {
             return key;
@@ -301,6 +360,13 @@ bool Tick(const VkbVulkan::Instance& instance_) {
             c_switches.fetch_add(1, std::memory_order_relaxed);
             LOG_INFO(Render_Vulkan, "vkb: button icons {}: the game's button pictures are {}", NameOf(want), want != Icons::PlayStation ? "swapped for ours" : "shown as they are");
         }
+        if (const bool has = TlgSettings::Get().MirrorControls(); has != mirror) {
+            mirror = has;
+            changed = true;
+        }
+        if (mirror && want != Icons::PlayStation) {
+            MakeMirror();
+        }
         if (want == Icons::Keyboard) {
             if (const u32 version = TlgKeycaps::Version(); version != keycaps_version) { // read before drawing: a later change draws again
                 keycaps_version = version;
@@ -344,11 +410,13 @@ vk::ImageView View(u64 key, u64 texture_id, vk::ImageViewType type, vk::Format f
         c_refused_part.fetch_add(1, std::memory_order_relaxed);
         return {};
     }
-    if (format != vk::Format::eBc7UnormBlock && format != vk::Format::eBc7SrgbBlock) {
+    if (key == MirrorLineKey ? !IsRgba8(format) : format != vk::Format::eBc7UnormBlock && format != vk::Format::eBc7SrgbBlock) {
         c_refused_format.fetch_add(1, std::memory_order_relaxed);
         return {};
     }
-    if (o->rgba) {
+    if (o == &no_line) {
+        format = vk::Format::eR8G8B8A8Unorm; // empty: the same in every format
+    } else if (o->rgba) {
         format = format == vk::Format::eBc7SrgbBlock ? vk::Format::eR8G8B8A8Srgb : vk::Format::eR8G8B8A8Unorm;
     }
     c_swaps.fetch_add(1, std::memory_order_relaxed);

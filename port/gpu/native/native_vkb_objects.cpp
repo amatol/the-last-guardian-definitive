@@ -1257,7 +1257,7 @@ void NoteContents(u64 id, std::span<const u8> payload) {
         }
         Image& img = it->second;
         serial = ++img.contents_serial;
-        candidate = XboxPad::Candidate(img.format, img.type == vk::ImageType::e2D, img.layers);
+        candidate = XboxPad::Candidate(img.format, img.type == vk::ImageType::e2D, img.layers, img.width, img.height);
         pack_candidate = TexturePack::Candidate(img.format, img.type == vk::ImageType::e2D, img.layers);
         guest_memory = img.address != 0 && !A18::IsPhantom(img.address);
         if (!candidate && !pack_candidate && img.pad_key == 0 && img.pack_key == 0) {
