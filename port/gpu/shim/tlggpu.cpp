@@ -13,6 +13,7 @@
 #include "tlg_freeze.h"
 #include "tlg_game_sema.h"
 #include "tlg_fun.h"
+#include "tlg_lang.h"
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -463,10 +464,47 @@ extern "C" void tlggpu_set_guest_image(std::uintptr_t base, std::uint64_t size) 
     TlgFreeze::guest_base.store(base);
 }
 
+#define TR(text) TlgLang::Tr(text)
+extern "C" void runtime_restart(void); // src/probe.c: starts the launch again, ends this process
+bool tlg_ask_classic_engine(const std::string& game); // tlg_gamecheck.cpp
+
 extern "C" void tlggpu_install_hooks(std::uintptr_t image_base, std::uint64_t image_size) { // VKB
     if (Core::Vkb::On()) {
-        Core::GuestHooks::InstallForEboot(image_base, image_size);
+        if (Core::GuestHooks::InstallForEboot(image_base, image_size)) {
+            return;
+        }
+        // #179: without its hooks the engine gives up at start and asks for a restart, forever. Start again with the Classic Engine
+        // instead (launcher/tlg_run.py arico_fallback reads the variable; it holds for this run only, the player's choice stays).
+        const char* fallback = std::getenv("TLG_ARICO_FALLBACK");
+        if (fallback != nullptr && fallback[0] != '\0') {
+            std::printf("Arico Engine: cannot run with this game code, TLG_ARICO_FALLBACK=%s: no switch\n", fallback);
+            return;
+        }
+        const char* restart = std::getenv("TLG_RESTART_COMMAND");
+        if (restart == nullptr || restart[0] == '\0') { // a run without a player (benchmark): no window that waits for a click
+            std::printf("STOP: the Arico Engine cannot run with this game code; TLG_VKB=0 is the Classic Engine\n");
+            std::fflush(stdout);
+            std::_Exit(1);
+        }
+        std::printf("Arico Engine: cannot run with this game code: asking the player\n");
+        std::fflush(stdout);
+        if (!tlg_ask_classic_engine(std::string{Common::ElfInfo::Instance().GameSerial()})) {
+            std::printf("Arico Engine: the player quit\n");
+            std::fflush(stdout);
+            std::_Exit(0);
+        }
+        std::printf("Arico Engine: starting the Classic Engine for this run\n");
+        std::fflush(stdout);
+#ifdef _WIN32
+        _putenv_s("TLG_ARICO_FALLBACK", "1");
+#else
+        setenv("TLG_ARICO_FALLBACK", "1", 1);
+#endif
+        runtime_restart();
         return;
+    }
+    if (const char* fallback = std::getenv("TLG_ARICO_FALLBACK"); fallback != nullptr && fallback[0] == '1') {
+        TlgOverlay::Notice(TR("The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub."), 60.0f);
     }
     // The old renderer (frame-rate-gaps.md track A): the game-logic fixes only (Lua frame-rate rules, 1/30 s environment and
     // particle steps, held-character pull limit). TLG_GAME_HOOKS=0: none, as before.

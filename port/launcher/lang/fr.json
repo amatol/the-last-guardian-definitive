@@ -1462,6 +1462,11 @@
     "Resolution (requires restart)": "Résolution (redémarrage requis)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "La taille de l'image que le jeu dessine. Fixée au démarrage : la changer demande Appliquer et redémarrer (ou s'applique au prochain démarrage). Plus petit est plus rapide ; sur un Steam Deck branché à une télé, 1280 x 720 (16:9) convient à la télé et tourne le mieux. 21:9 et 32:9 élargissent la vue ; 32:9 est expérimental.",
     "Now:": "Actuel :",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION est défini hors du jeu et l'emporte au prochain démarrage :"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION est défini hors du jeu et l'emporte au prochain démarrage :",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine ne fonctionne pas avec cette version du jeu. Le moteur classique est utilisé à la place. Merci de le signaler sur GitHub.",
+    "The Arico Engine cannot start": "Arico Engine ne peut pas démarrer",
+    "Classic Engine": "Classique",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine ne fonctionne pas avec cette version du jeu.\n\nVous pouvez jouer cette fois avec le moteur classique. Votre réglage de moteur de rendu ne change pas. Pour toujours utiliser le moteur classique, choisissez-le sur la page Vidéo du lanceur.\n\nMerci de le signaler pour que ce soit corrigé : le bouton ci-dessous ouvre un formulaire sur GitHub.",
+    "Report": "Signaler"
   }
 }

@@ -281,9 +281,17 @@ def ini_renderer():
     return read_ini(user_dir() / 'tlg.ini').get('renderer', '')
 
 
+def arico_fallback():
+    """#179: the game found that the Arico Engine cannot run with this disc's code and started again with TLG_ARICO_FALLBACK=1
+    (gpu/shim/tlggpu.cpp tlggpu_install_hooks): the Classic Engine for this run, the player's choice stays."""
+    return os.environ.get('TLG_ARICO_FALLBACK') == '1'
+
+
 def backend_on(settings):
     """The engine-to-Vulkan backend is the renderer: TLG_VKB set outside the launcher (wins, both ways), else picked in the launcher, or
     renderer=vulkan in tlg.ini. Either of the two picks it; a file without the line changes nothing (the behaviour before)."""
+    if arico_fallback():   # before TLG_VKB: the restarted run inherits the TLG_VKB=1 of the run that failed
+        return False
     explicit = os.environ.get('TLG_VKB')
     if explicit is not None and explicit != '':
         return explicit != '0'
@@ -1427,6 +1435,10 @@ def build_env(settings, extra=None):
     if settings.get('display_name'):
         env.setdefault('TLG_DISPLAY', str(settings['display_name']))
         env.setdefault('TLG_DISPLAY_INDEX', str(int(settings.get('display_index', -1))))
+    if arico_fallback():   # what build_env gave the Arico run is inherited: not for the Classic Engine
+        for key in [key for key in env if key.startswith('TLG_VKB_')] + ['TLG_FRAMES_IN_FLIGHT', 'TLG_DEBUG_SERVER_PORT']:
+            env.pop(key, None)
+        env['TLG_VKB'] = '0'
     # The renderer (M3 (7)): with the backend, the default renderer's own variables are left out.
     if backend_on(settings):
         env.setdefault('TLG_VKB', '1')

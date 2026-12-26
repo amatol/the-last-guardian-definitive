@@ -1462,6 +1462,11 @@
     "Resolution (requires restart)": "解像度（再起動が必要）",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "ゲームが描画する画像のサイズです。起動時に決まるため、変更には「適用して再起動」が必要です（または次回起動時に反映）。小さいほど高速です。テレビにつないだ Steam Deck では 1280 x 720 (16:9) がテレビに合い、最もよく動きます。21:9 と 32:9 は視野を広げます。32:9 は実験的です。",
     "Now:": "現在:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION がゲーム外で設定されており、次回起動時はそちらが優先されます:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION がゲーム外で設定されており、次回起動時はそちらが優先されます:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engineはこのバージョンのゲームでは動作しません。代わりにクラシックエンジンを使用します。GitHubで報告してください。",
+    "The Arico Engine cannot start": "Arico Engineを起動できません",
+    "Classic Engine": "クラシック",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engineはこのバージョンのゲームでは動作しません。\n\n今回はクラシックエンジンでプレイできます。レンダラーの設定は変わりません。常にクラシックエンジンを使うには、ランチャーの「映像」ページで選択してください。\n\n修正できるよう、この問題を報告してください。下のボタンでGitHubのフォームが開きます。",
+    "Report": "報告"
   }
 }
