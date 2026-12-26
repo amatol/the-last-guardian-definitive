@@ -47,6 +47,7 @@
 #include "native/native_timeline.h"
 #include "native/native_test_delay.h"
 #include "native/native_device.h"
+#include "native/native_c_path.h"
 #include "native/native_image_desc.h"
 #include "native/native_view_table.h"
 #include "native/native_draw.h"
@@ -12610,7 +12611,10 @@ u64 PS4_SYSV_ABI A18PayloadRead(Core::GuestHooks::MidContext* c) {
     c->rax = read;
     const bool whole = read == bytes;
     Core::A18::CountPayload(read, whole);
-    if (whole) {
+    if (!whole) {
+        TLG_RARE("a18_payload_short", "a texture file gave {} of {} bytes", read, bytes);
+    }
+    if (read != 0 && read <= bytes) { // a short file: what it has, the rest zero (as the engine's zero filled memory would hold)
         Core::Vkb::MemoryLoaded(c->rdx, bytes, true, host.data());
     }
     return ImageBase() + (0x01c98539 - 0x1000000);
