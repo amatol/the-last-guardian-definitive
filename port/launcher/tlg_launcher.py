@@ -806,9 +806,9 @@ def fg_modes(ini):
 
 
 def fg_modes_for(settings, ini):
-    """fg_modes for the renderer picked: the engine-to-Vulkan backend has DLSS frame generation only (its own
-    DLSS glue: the default renderer's dlss_fg_supported check never runs with it)."""
-    return [0, 1] if tlg_run.backend_on(settings) else fg_modes(ini)
+    """fg_modes for the renderer picked: the same choices with both, as the in-game menu (owner 12-26: the Arico
+    Engine runs DLSS and FSR frame generation, tlg_run.backend_aa_env TLG_VKB_FG dlss / fsr)."""
+    return fg_modes(ini)
 
 
 def fg_shown(settings, ini):

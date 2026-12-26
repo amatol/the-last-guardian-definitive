@@ -8,7 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'launcher'))
 
-from tlg_launcher import AA_CHOICES, METHOD_OFF, METHODS, video_choice  # noqa: E402
+import tlg_run  # noqa: E402
+from tlg_launcher import AA_CHOICES, METHOD_OFF, METHODS, fg_modes_for, video_choice  # noqa: E402
 
 M = [value for _, value in METHODS]
 A = [value for _, value in AA_CHOICES]
@@ -29,6 +30,13 @@ class VideoRows(unittest.TestCase):
     def test_method_off_draws_at_the_output_size_and_the_aa_row_picks(self):
         self.assertEqual(video_choice((0, 'dlss'), METHOD_OFF, -1, A.index('fsr3')), (0, 'fsr3'))
         self.assertEqual(video_choice((0, 'dlss'), METHOD_OFF, -1, A.index('none')), (0, 'none'))
+
+    def test_frame_generation_choices_are_the_same_with_both_renderers(self):
+        # Off, DLSS, FSR with both (the Arico Engine runs FSR frame generation too); DLSS out on a card without it
+        for renderer in ('default', 'vulkan'):
+            settings = {**tlg_run.DEFAULT_SETTINGS, 'renderer': renderer}
+            self.assertEqual(fg_modes_for(settings, {}), [0, 1, 2], renderer)
+            self.assertEqual(fg_modes_for(settings, {'dlss_fg_supported': '0'}), [0, 2], renderer)
 
 
 if __name__ == '__main__':
