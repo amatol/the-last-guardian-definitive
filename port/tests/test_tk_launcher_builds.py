@@ -59,6 +59,14 @@ class TkLauncherBuilds(unittest.TestCase):
             self.assertTrue(app.vars['skip_logos'].get())
             self.assertTrue(app.their_widgets)
             self.assertTrue(all(w.instate(['disabled']) for w in app.their_widgets if w.winfo_exists()))
+            # the Arico Engine upscales too (as the in-game menu, work issue 188): method and quality stay usable
+            self.assertFalse(app.method_box.instate(['disabled']))
+            from tlg_launcher import METHODS
+            app.method_box.current([value for _, value in METHODS].index('fsr4'))
+            app.method_box.event_generate('<<ComboboxSelected>>')
+            root.update()
+            self.assertFalse(app.quality_box.instate(['disabled']))   # quality: free once a method is picked
+            self.assertTrue(app.aa_box.instate(['disabled']))         # anti-aliasing: the upscaler's own, as the Classic Engine
             box.current(values.index('default'))
             box.event_generate('<<ComboboxSelected>>')
             root.update()

@@ -238,7 +238,6 @@ TEXT = {
                       '(greyed out). Restart the game to switch. The Steam Deck entries in the preset list pick it.\n\n'
                       'The Arico Engine is the work of @thearturord. A great deal of effort went into it, with great '
                       'results.'),
-    'renderer_note': 'Greyed options are not available with the Arico Engine yet.',
     'renderer_disabled': 'disabled',
     'gpu_auto': 'Automatic (most video memory)',
     'monitor': 'Monitor',
@@ -806,9 +805,9 @@ def fg_modes(ini):
 
 
 def fg_modes_for(settings, ini):
-    """fg_modes for the renderer picked: the engine-to-Vulkan backend has DLSS frame generation only (its own
-    DLSS glue: the default renderer's dlss_fg_supported check never runs with it)."""
-    return [0, 1] if tlg_run.backend_on(settings) else fg_modes(ini)
+    """fg_modes for the renderer picked: the same choices with both, as the in-game menu (owner 12-26: the Arico
+    Engine runs DLSS and FSR frame generation, tlg_run.backend_aa_env TLG_VKB_FG dlss / fsr)."""
+    return fg_modes(ini)
 
 
 def fg_shown(settings, ini):
@@ -2189,9 +2188,6 @@ class Launcher:
     def apply_renderer(self):
         """Greys the default renderer's options while the backend is picked (the rows' own rules apply otherwise)."""
         if not tlg_run.backend_on(self.settings):
-            note = getattr(self, 'renderer_note', None)
-            if note is not None and note.winfo_exists():
-                note.grid_remove()
             if getattr(self, 'disabled_labels', None):
                 self.show_disabled_labels(False)
             return
@@ -2206,9 +2202,6 @@ class Launcher:
             alive.append(widget)
         self.their_widgets = alive
         self.show_disabled_labels(True)
-        note = getattr(self, 'renderer_note', None)
-        if note is not None and note.winfo_exists():
-            note.grid()
 
     def renderer_changed(self):
         """Renderer picked: their options greyed, or back under their own rules (the rows read tlg.ini again).
@@ -2285,9 +2278,8 @@ class Launcher:
         choices = AA_CHOICES
         values = [value for _, value in choices]
         self.aa_box.configure(state='readonly', values=[self.t(label) for label, _ in choices])
-        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10). With the backend (no upscaler,
-        # drawn at the output size) the row is its anti-aliasing: usable, showing the stored choice (DLSS as DLAA).
-        free = method == METHOD_OFF or tlg_run.backend_on(self.settings)
+        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10), with both renderers (owner 12-26).
+        free = method == METHOD_OFF
         self.aa_box.current(values.index(upscaler) if free and upscaler in values else 0)
         if not free:
             self.aa_box.configure(state='disabled')
@@ -2676,8 +2668,6 @@ class Launcher:
         self.combo(video, 5, 'renderer', tlg_run.RENDERERS, lambda k: self.t('renderer_' + k),
                    on_change=self.renderer_changed)
         self.hint(video, 5, 2, 'renderer_hint')
-        self.renderer_note = ttk.Label(video, text=self.t('renderer_note'), foreground=MUTED, wraplength=320)
-        self.renderer_note.grid(row=6, column=0, columnspan=2, sticky='w')
         self.combo(video, 7, 'frame_rate', tlg_run.FRAME_RATES, lambda k: self.t(f'fps_{k}'),
                    on_change=lambda: (self.update_fg(), self.refresh_status()))
         self.hint(video, 7, 2, 'fps_hint')
@@ -2734,8 +2724,12 @@ class Launcher:
         ttk.Checkbutton(video, text=self.t('photo_hdr'), variable=self.photo_hdr_var,
                         command=photo_hdr_toggled).grid(row=17, column=0, columnspan=2, sticky='w')
         self.hint(video, 17, 2, 'photo_hdr_hint')
-        # Anti-aliasing and Frame generation stay usable with the backend (DLAA / FSR 3.1 / FSR 4 / TAA / XeSS, DLSS frame generation: tlg_run.backend_aa_env)
-        self.theirs(*video.grid_slaves(row=17, column=0), self.method_box, self.quality_box)
+        # Anti-aliasing and Frame generation stay usable with the backend (DLAA / FSR 3.1 / FSR 4 / TAA / XeSS, DLSS frame generation: tlg_run.backend_aa_env).
+        # Upscale method and quality too: the backend upscales at the game's render size (as the in-game menu, work issue 188);
+        # greyed only with TLG_VKB_UPSCALE=0, the backend's switch to leave upscaling to the game's own enlarge pass.
+        self.theirs(*video.grid_slaves(row=17, column=0))
+        if os.environ.get('TLG_VKB_UPSCALE', '1') == '0':
+            self.theirs(self.method_box, self.quality_box)
         self.build_aa_filters(video, 18)
 
         memory = section(main, self.t('memory'))
@@ -3713,12 +3707,9 @@ class Launcher:
         picked = modes[self.fg_box.current()] if 0 <= self.fg_box.current() < len(modes) else 0
         if not fg_blocked(self.settings, current_ini) and picked != fg_shown(self.settings, current_ini):
             values['frame_generation'] = picked
-        if tlg_run.backend_on(self.settings) and 0 <= self.aa_box.current() < len(AA_CHOICES):
-            # the backend: the Anti-aliasing row is the pick (native size, as the backend draws)
-            preset, upscaler = 0, AA_CHOICES[self.aa_box.current()][1]
-        else:
-            preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
-                                            self.aa_box.current())
+        # both renderers alike (owner 12-26): the Arico Engine upscales too (work issue 188)
+        preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
+                                        self.aa_box.current())
         # XeSS is Windows only: off Windows the pick is refused (the in-game menu greys it out;
         # a Tk list cannot grey one entry), the rows go back and the note says why.
         refused = upscaler == 'xess' and sys.platform != 'win32'
