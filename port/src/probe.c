@@ -57,6 +57,11 @@ int vulkan_smoke(void);
 /* tlg: shader recipes, gpu/shadps4/video_core/renderer_vulkan/shader_recipe.cpp */
 int tlg_import_shaders(const char *cache_dir, const char *recipe_dir);
 int tlg_import_shaders_list(const char *cache_dir, const char *recipe_dir, const char *list, const char *game_dir, unsigned part, unsigned parts);
+/* New engine (TLG_VKB_SHADER_RECIPES): fills the store folder STORE (cache/<serial>-vkb-shaders/<id>) from the recipes of RECIPES. */
+int tlg_vkb_build_store(const char *store_folder, const char *recipe_dir, unsigned part, unsigned parts);
+int tlg_vkb_build_list(const char *store_folder, const char *list, const char *game_dir, unsigned part, unsigned parts);
+/* Test tool: compares the stages of two store folders member by member (issue 160 step 2b). */
+int tlg_vkb_compare_stores(const char *dir_a, const char *dir_b);
 int tlg_compare_meta(const char *dir_a, const char *dir_b);
 int tlg_same_permutation(const char *dir_a, const char *dir_b);
 int tlg_portable_recipes(const char *recipe_dir, const char *out);
@@ -324,6 +329,9 @@ static LONG CALLBACK vectored_fault(EXCEPTION_POINTERS *info) {
 static LONG vectored_fault_body(EXCEPTION_POINTERS *info) {
     const EXCEPTION_RECORD *record=info->ExceptionRecord;
     DWORD code=record->ExceptionCode;
+    /* Debug read trap (TLG_VKB_GPU_READ_TRAP): an access to memory the graphics card writes, or the single step after it. */
+    if (gpu_enabled && (code==EXCEPTION_ACCESS_VIOLATION || code==EXCEPTION_SINGLE_STEP) && tlggpu_read_trap(info,0,NULL))
+        return EXCEPTION_CONTINUE_EXECUTION;
     if (code==EXCEPTION_BREAKPOINT && isa_table) {
         /* An int3 ISA site: emulated here; any other breakpoint goes on to the report below. */
         IsaRegs regs;
@@ -425,6 +433,8 @@ static void clobber_below(ucontext_t *uc) {
     if (n > 0) { ssize_t written_ = write(2, line, (size_t)n); (void)written_; }
 }
 static void fault(int sig, siginfo_t *info, void *context) {
+    /* Debug read trap (TLG_VKB_GPU_READ_TRAP): an access to memory the graphics card writes, or the single step after it. */
+    if (gpu_enabled && (sig == SIGSEGV || sig == SIGTRAP) && tlggpu_read_trap(context, sig, info->si_addr)) return;
     if (sig == SIGTRAP && isa_table) {
         /* An int3 ISA site (RIP is past the CC byte); any other trap ends in the report below. */
         greg_t *g = ((ucontext_t *)context)->uc_mcontext.gregs;
@@ -1774,68 +1784,106 @@ static void install_height_pull_fix(Segment *segments, uint64_t count) {
     printf("Height pull: ready\n");
 }
 
-/* Soldiers flying too far above 30 FPS: a soldier hit by Trico
- * (SoldierAi2ComPortExt impact, character controller body 0x17c3390) posts the launch velocity to
- * each bone once per update for as long as the hit lasts (about 1/3 s; port + 0x7c counts the
- * updates), so above 30 FPS the body gets 2-4x the pushes and flies too far. A stub before the
- * post (0x17c6ed2, the call at 0x17c6ed9) keeps the 30 FPS pace: per (soldier port [rbp-0x298],
- * bone name id [rbp-0x70]) the raw frame time (clock + 0x190) is gathered and a post goes out once
- * per 1/30 s; the others go out with a count (rdx) of 0, the queue's own empty post. The first post
- * of a hit always goes out. While the game's step (clock filter + 0x39c) is 1/31 s or longer
- * (30 FPS mode) nothing changes. TLG_IMPACT_POST=0 turns it off. */
-#define IMPACT_STEP (1.0f / 30.0f)
-static struct { uint64_t port; uint32_t name; float time; } impact_slots[128];
-static volatile int impact_lock;
-static int64_t impact_posts, impact_held;
-
-static ABI uint64_t impact_post_count(uint64_t rbp, uint64_t count) {
-    const char *clock = *(char **)(image + 0x59a1b40);
-    const char *filter = clock ? *(char **)(clock + 0xb0) : NULL;
-    const float step = filter ? *(const float *)(filter + 0x39c) : 0.0f;
-    const float dt = clock ? *(const float *)(clock + 0x190) : 0.0f;
-    const uint64_t port = *(const uint64_t *)(uintptr_t)(rbp - 0x298);
-    const uint32_t name = *(const uint32_t *)(uintptr_t)(rbp - 0x70);
-    if (!(step > 0.0f && step < 1.0f / 31.0f) || !(dt > 0.0001f && dt <= 0.1f) || !port) return count;
-    const int32_t frame = *(const int32_t *)(uintptr_t)(port + 0x7c);
-    while (__atomic_exchange_n(&impact_lock, 1, __ATOMIC_ACQUIRE)) {
-    }
-    __typeof__(&impact_slots[0]) slot = NULL, free_slot = NULL;
-    for (int i = 0; i < 128; i++) {
-        if (impact_slots[i].port == port && impact_slots[i].name == name) { slot = &impact_slots[i]; break; }
-        if (!impact_slots[i].port && !free_slot) free_slot = &impact_slots[i];
-    }
-    if (!slot) {        /* full: one bone's gathered time starts over */
-        slot = free_slot ? free_slot : &impact_slots[(port ^ name) % 128];
-        slot->port = port; slot->name = name; slot->time = 0.0f;
-    }
-    int post = 1;
-    if (frame == 0) {
-        slot->time = 0.0f;
-    } else {
-        slot->time = fminf(slot->time + dt, IMPACT_STEP);
-        post = slot->time >= IMPACT_STEP - 0.004f;     /* a 30 FPS frame a few ms short still posts */
-        if (post) slot->time = fmaxf(0.0f, slot->time - IMPACT_STEP);
-    }
-    __atomic_store_n(&impact_lock, 0, __ATOMIC_RELEASE);
-    const int64_t n = __atomic_add_fetch(post ? &impact_posts : &impact_held, 1, __ATOMIC_RELAXED);
-    if (n == 1 || !(n % 1000))
-        printf("Impact post: %s (%" PRId64 " posted, %" PRId64 " held so far, dt %.4f)\n",
-               post ? "a soldier's hit launch posted at the 30 FPS pace" : "held a soldier's hit launch post",
-               __atomic_load_n(&impact_posts, __ATOMIC_RELAXED), __atomic_load_n(&impact_held, __ATOMIC_RELAXED), dt);
-    return post ? count : 0;
+/* The physics world step (0x1f84b70) moves Havok by whole units of 1/360 s: N = floor(step * 360
+ * + 0.1), two world steps of about N / 2 units, one solver sub-step per unit. The rest of the frame
+ * time is dropped. The game's own step is already whole units, but Unlocked (TLG_GAME_STEP=raw) feeds
+ * the real frame time, so physics ran slow: 69 % at 125 FPS, 80 % at 144; slow motion froze it. A stub
+ * over the rounding (0x1f84c5f) fixes that. TLG_PHYSICS_CARRY=0 turns it off.
+ * Exact step (default): the characters get the frame time unrounded and turn their movement into a
+ * velocity over it (0x177c8dd), so the world has to move by that same time in the same frame. A
+ * fractional time of u units is given as N = round(u) sub-steps (at least 1, the game's own count)
+ * of u / N units each: the "unit" the function multiplies by (1/360 s, and 360 for the inverse) is
+ * read from our own two cells instead. Whole-unit times (the game's own step) stay as the game does.
+ * TLG_PHYSICS_EXACT=0: whole units, the dropped rest carried into the next frame (the world then
+ * moves 0 or 1 unit on frames shorter than a unit: slow motion at a high frame rate stalled and
+ * launched the boy). */
+/* Set while the slow-motion 30 FPS cap runs (tlg_lua.cpp): the game's own step, no carry. */
+extern volatile unsigned char tlg_slowmo_game_step;
+extern volatile unsigned char tlg_physics_exact;   /* tlg_lua.cpp: the tail catch runs uncapped with it */
+static float *physics_unit_cells;      /* [0] seconds per unit, [1] units per second; NULL = no exact step */
+static void physics_unit_length(float units) {
+    if (!physics_unit_cells) return;
+    physics_unit_cells[0] = units == 1.0f ? 0.0027777778450399637f : units / 360.0f;
+    physics_unit_cells[1] = 360.0f / units;
 }
-static void install_impact_post_fix(Segment *segments, uint64_t count) {
-    const char *mode = getenv("TLG_IMPACT_POST");
+static ABI int32_t physics_units(float scaled, const void *world) {   /* scaled = step * 360 + 0.1 */
+    static struct { const void *world; float carry; } slot[4];
+    static uint32_t next;
+    static int64_t steps, given, cut;
+    static double due;
+    const float x = scaled - 0.1f;
+    const int32_t without = (int32_t)floorf(scaled);
+    physics_unit_length(1.0f);
+    if (!(x > 0.0f && x < 3600.0f)) return without;       /* paused: the game's own result */
+    int i = 0;
+    while (i < 4 && slot[i].world != world) i++;
+    if (i == 4) { i = (int)(next++ & 3); slot[i].world = world; slot[i].carry = 0.0f; }
+    if (tlg_slowmo_game_step) {
+        static int said;
+        if (!said++) printf("Physics step: no carry during the slow-motion cap (%d units this frame)\n", without);
+        slot[i].carry = 0.0f;
+        return without;
+    }
+    if (physics_unit_cells) {
+        if (fabsf(x - floorf(x + 0.5f)) < 0.01f) return without;  /* the game's own whole units */
+        const int32_t subs = x < 1.5f ? 1 : (int32_t)floorf(x + 0.5f);   /* as many sub-steps as whole units */
+        physics_unit_length(x / (float)subs);
+        static int64_t exact;
+        if (++exact == 1 || !(exact % 20000))
+            printf("Physics step: exact frame time (%.3f units of 1/360 s this frame, %" PRId64 " so far)\n", x, exact);
+        return subs;
+    }
+    const float total = x + slot[i].carry;
+    const int32_t n = (int32_t)floorf(total + 0.1f);
+    slot[i].carry = total - (float)n;
+    due += x; given += n; cut += without;
+    if (++steps % 1200 == 0)
+        printf("Physics step: %.0f units of 1/360 s due, %" PRId64 " given, %" PRId64
+               " without the carry (%" PRId64 " steps)\n", due, given, cut, steps);
+    return n;
+}
+/* Point the step function's four reads of 1/360 and 360 at our cells (8-byte vmulss / vmovss with a
+ * rip-relative operand: only the displacement changes). */
+static void install_physics_exact(Segment *segments, uint64_t count) {
+    const char *mode = getenv("TLG_PHYSICS_EXACT");
     if (mode && !strtoul(mode, NULL, 0)) return;
-    static const uint64_t site = 0x7c6ed2, back = 0x7c6ed9;
-    /* mov dword [rbp-0x40], 3: replayed at the stub start */
-    static const unsigned char expect[7] = {0xc7,0x45,0xc0,0x03,0x00,0x00,0x00};
-    if (!mapped(segments, count, site, 7) || memcmp(image + site, expect, 7)) {
-        printf("Impact post: unavailable (code signature mismatch)\n");
+    static const struct { uint64_t site; unsigned char expect[8]; int cell; } use[4] = {
+        {0xf84ca0, {0xc5,0xfa,0x59,0x0d,0x90,0xd2,0x56,0x00}, 0},   /* vmulss xmm1, xmm0, [1/360] */
+        {0xf84da5, {0xc5,0xfa,0x59,0x0d,0x8b,0xd1,0x56,0x00}, 0},
+        {0xf84d77, {0xc5,0xfa,0x10,0x05,0xad,0xd1,0x56,0x00}, 1},   /* vmovss xmm0, [360] */
+        {0xf84e7a, {0xc5,0xfa,0x10,0x05,0xaa,0xd0,0x56,0x00}, 1}};
+    for (int k = 0; k < 4; k++)
+        if (!mapped(segments, count, use[k].site, 8) || memcmp(image + use[k].site, use[k].expect, 8)) {
+            printf("Physics step exact: unavailable (code signature mismatch)\n");
+            return;
+        }
+    float *cells = (float *)allocate(page_size);
+    int32_t disp[4];
+    for (int k = 0; k < 4; k++) {
+        const int64_t delta = (int64_t)(uintptr_t)(cells + use[k].cell) - (int64_t)(uintptr_t)(image + use[k].site + 8);
+        if (delta < INT32_MIN || delta > INT32_MAX) {
+            printf("Physics step exact: unavailable (outside relative range)\n");
+            return;
+        }
+        disp[k] = (int32_t)delta;
+    }
+    physics_unit_cells = cells;
+    physics_unit_length(1.0f);
+    for (int k = 0; k < 4; k++) memcpy(image + use[k].site + 4, &disp[k], 4);
+    tlg_physics_exact = 1;
+    printf("Physics step exact: ready\n");
+}
+static void install_physics_carry(Segment *segments, uint64_t count) {
+    const char *mode = getenv("TLG_PHYSICS_CARRY");
+    if (mode && !strtoul(mode, NULL, 0)) return;
+    static const uint64_t site = 0xf84c5f, back = 0xf84c69;
+    /* vroundss xmm0, xmm0, xmm0, 9; vcvttss2si r15d, xmm0: replaced by the stub (r15d = N) */
+    static const unsigned char expect[10] = {0xc4,0xe3,0x79,0x0a,0xc0,0x09,0xc5,0x7a,0x2c,0xf8};
+    if (!mapped(segments, count, site, 10) || memcmp(image + site, expect, 10)) {
+        printf("Physics step carry: unavailable (code signature mismatch)\n");
         return;
     }
     unsigned char *stub = allocate(page_size), *s = stub;
-    memcpy(s, expect, 7); s += 7;
     /* lea rsp, [rsp-128] (red zone); push rax rcx rdx rsi rdi r8-r11; sub rsp, 0x108 */
     static const unsigned char pre[] = {0x48,0x8d,0x64,0x24,0x80,
         0x50,0x51,0x52,0x56,0x57,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53, 0x48,0x81,0xec,0x08,0x01,0x00,0x00};
@@ -1845,12 +1893,10 @@ static void install_impact_post_fix(Segment *segments, uint64_t count) {
         *s++ = 0x11; *s++ = (unsigned char)(0x84 | ((r & 7) << 3)); *s++ = 0x24;
         const int32_t off = r * 16; memcpy(s, &off, 4); s += 4;
     }
-    /* mov rdi, rbp; mov rsi, rdx; mov rax, fn; call rax; mov [rsp+0x138], rax (the saved rdx) */
-    static const unsigned char call_a[] = {0x48,0x89,0xef, 0x48,0x89,0xd6, 0x48,0xb8};
-    memcpy(s, call_a, sizeof call_a); s += sizeof call_a;
-    const uintptr_t fn = (uintptr_t)impact_post_count; memcpy(s, &fn, 8); s += 8;
-    static const unsigned char call_b[] = {0xff,0xd0, 0x48,0x89,0x84,0x24,0x38,0x01,0x00,0x00};
-    memcpy(s, call_b, sizeof call_b); s += sizeof call_b;
+    *s++ = 0x4c; *s++ = 0x89; *s++ = 0xf7;                    /* mov rdi, r14 (the physics object) */
+    *s++ = 0x48; *s++ = 0xb8; const uintptr_t fn = (uintptr_t)physics_units; memcpy(s, &fn, 8); s += 8;
+    *s++ = 0xff; *s++ = 0xd0;                                 /* call rax */
+    *s++ = 0x41; *s++ = 0x89; *s++ = 0xc7;                    /* mov r15d, eax */
     for (int r = 0; r < 16; r++) {                            /* movups xmmR, [rsp+r*16] */
         *s++ = 0x0f; if (r >= 8) { s[-1] = 0x44; *s++ = 0x0f; }
         *s++ = 0x10; *s++ = (unsigned char)(0x84 | ((r & 7) << 3)); *s++ = 0x24;
@@ -1864,14 +1910,15 @@ static void install_impact_post_fix(Segment *segments, uint64_t count) {
     const uintptr_t to_back = (uintptr_t)image + back; memcpy(s, &to_back, 8);
     const int64_t delta = (int64_t)(uintptr_t)stub - (int64_t)(uintptr_t)(image + site + 5);
     if (delta < INT32_MIN || delta > INT32_MAX) {
-        printf("Impact post: unavailable (outside relative-jump range)\n");
+        printf("Physics step carry: unavailable (outside relative-jump range)\n");
         return;
     }
     protect(stub, page_size, 5);
     const int32_t relative = (int32_t)delta;
     image[site] = 0xe9; memcpy(image + site + 1, &relative, 4);
-    memset(image + site + 5, 0x90, 2);
-    printf("Impact post: ready (a soldier's hit launch keeps the 30 FPS pace above 30 FPS)\n");
+    memset(image + site + 5, 0x90, 5);
+    printf("Physics step carry: ready\n");
+    install_physics_exact(segments, count);
 }
 
 /* s06 tail catch / s10 bridge: the slow motion runs capped at 30 FPS, but the unlocked mode's raw
@@ -1881,6 +1928,9 @@ static void install_impact_post_fix(Segment *segments, uint64_t count) {
  * a stub at the patched site runs the game's own rounding again; otherwise the raw step stays.
  * Installed only when the game_step_raw bytes are there (unlocked mode). */
 extern volatile unsigned char tlg_slowmo_game_step;
+
+/* The new engine (TLG_VKB=1, as tlggpu reads it): merged old-renderer hooks stay off there. */
+static int vkb_renderer(void) { const char *e = getenv("TLG_VKB"); return e && e[0] == '1'; }
 
 /* Camera cut for the AA history (same source as the new engine, api-contract K4): the entry of
  * RenderDev BeginRecording 0xc49540 (rdi device, rsi FrameData, rdx record flag). FrameData +
@@ -2194,8 +2244,9 @@ static uint32_t door_title_count;               /* entries in door_copy[0] */
 static uint64_t door_title_mgr;                 /* the manager of the title screen's Options list */
 static int door_title, door_extending, door_leaving;
 static uint32_t door_hide_pc;
-static float door_row;                          /* the row's place in 1080p pixels (y of its middle) */
-static uint64_t door_last_pick, door_cursor_seen, door_list_seen;
+static float door_row;                          /* TLG_DOOR_LABEL=fixed: the row's height in 1080p pixels */
+static uint64_t door_label_xy;                  /* atomic: the label's place (two floats, x low), the game's own, 1920x1080 layout units */
+static uint64_t door_last_pick, door_cursor_seen, door_list_seen, door_label_seen;
 static int door_from_list, door_show_pending;   /* atomics: the overlay thread closes */
 static _Thread_local int door_own;              /* our own requests pass unfiltered */
 
@@ -2232,6 +2283,33 @@ static int door_has_part(uint64_t mgr, uint32_t key) {
     return 0;
 }
 
+/* cursor: the end of the game's place function for a list row's cursor (0x922f40: out rdi, the row's
+ * part-table entry rsi; the list helper then moves the cursor left by the row picture's width). The
+ * title row is a centred picture, so its cursor would sit mid-screen: it gets the left edge of the
+ * row above (Copyright) and the height half way between that row and the one below (Back). */
+static const uint64_t door_place = 0x922f40, door_place_end = 0x9230f9, door_box = 0xd1d340,
+                      door_box_arg = 0x59ae2d8, door_width_k = 0x14efb48, door_width_c = 0x14efb44;
+typedef ABI void (*DoorPlace)(float *, uint64_t);
+typedef ABI uint64_t (*DoorBox)(uint64_t, uint64_t, uint64_t);
+static uint64_t door_entry(uint64_t mgr, uint32_t key) {
+    const uint64_t parts = *(uint64_t *)(uintptr_t)(mgr + 0x148);
+    const uint32_t n = *(uint32_t *)(uintptr_t)(mgr + 0x150);
+    for (uint32_t i = 0; i < n && n < 4096; i++) {
+        const uint64_t part = *(uint64_t *)(uintptr_t)(parts + i * 48ull + 8);
+        if (part && *(uint32_t *)(uintptr_t)(part + 0x28) == key) return parts + i * 48ull;
+    }
+    return 0;
+}
+/* What the list helper takes off a row's x for the cursor (its picture's width, scaled). */
+static float door_cursor_shift(uint64_t entry) {
+    const float c = *(const float *)(image + door_width_c);
+    const uint64_t model = *(uint64_t *)(uintptr_t)(entry + 0x20);
+    if (!model) return c;
+    const uint64_t box = ((DoorBox)(image + door_box))(model, *(uint64_t *)(image + door_box_arg), 0);
+    if (!box) return c;
+    return (*(float *)(uintptr_t)(box + 0x160) - *(float *)(uintptr_t)(box + 0x150)) *
+           *(const float *)(image + door_width_k) + c;
+}
 static ABI uintptr_t door_list(uint64_t list_var, uint64_t count_var, uint64_t mgr) {
     const uint64_t list = *(uint64_t *)(uintptr_t)list_var;
     const uint32_t count = *(uint32_t *)(uintptr_t)count_var;
@@ -2268,6 +2346,25 @@ static ABI uintptr_t door_list(uint64_t list_var, uint64_t count_var, uint64_t m
     door_title = which == 0;
     if (door_title) { door_title_count = count + 1; door_title_mgr = mgr; }
     door_row = row[which];
+    /* The label goes where the game puts the row (issue 346): its place function (for the title row
+     * corrected by door_cursor) gives the cursor's spot after the list helper's shift, and the other
+     * rows' text starts the game's gap (door_width_c) right of their cursor. These are 1920x1080
+     * layout units on every screen shape and with both renderers; the overlay maps them onto the
+     * interface's area. Until the game has the row's picture and a place for it, the label waits
+     * (door_label_seen stays old), as it waits for the cursor and the list below. For the title row the
+     * place function runs door_cursor, which needs door_title_mgr and door_copy[0]: both are set above. */
+    const uint64_t pc_entry = door_entry(mgr, pc);
+    if (pc_entry && *(uint64_t *)(uintptr_t)(pc_entry + 0x20)) {
+        float at[2] = {0.0f, 0.0f};
+        ((DoorPlace)(image + door_place))(at, pc_entry);
+        if (at[0] > 0.0f && at[1] > 0.0f) {
+            const float xy[2] = {at[0] - door_cursor_shift(pc_entry) + *(const float *)(image + door_width_c), at[1]};
+            uint64_t packed;
+            memcpy(&packed, xy, sizeof packed);
+            __atomic_store_n(&door_label_xy, packed, __ATOMIC_RELAXED);
+            __atomic_store_n(&door_label_seen, now, __ATOMIC_RELEASE);
+        }
+    }
     *(uint64_t *)(uintptr_t)list_var = (uint64_t)(uintptr_t)copy;
     *(uint32_t *)(uintptr_t)count_var = count + 1;
     if (!door_extending) {
@@ -2328,33 +2425,6 @@ static ABI uintptr_t door_request(uint64_t mgr, uint32_t part, uint32_t request)
     return door_tail[DOOR_REQUEST];
 }
 
-/* cursor: the end of the game's place function for a list row's cursor (0x922f40: out rdi, the row's
- * part-table entry rsi; the list helper then moves the cursor left by the row picture's width). The
- * title row is a centred picture, so its cursor would sit mid-screen: it gets the left edge of the
- * row above (Copyright) and the height half way between that row and the one below (Back). */
-static const uint64_t door_place = 0x922f40, door_place_end = 0x9230f9, door_box = 0xd1d340,
-                      door_box_arg = 0x59ae2d8, door_width_k = 0x14efb48, door_width_c = 0x14efb44;
-typedef ABI void (*DoorPlace)(float *, uint64_t);
-typedef ABI uint64_t (*DoorBox)(uint64_t, uint64_t, uint64_t);
-static uint64_t door_entry(uint64_t mgr, uint32_t key) {
-    const uint64_t parts = *(uint64_t *)(uintptr_t)(mgr + 0x148);
-    const uint32_t n = *(uint32_t *)(uintptr_t)(mgr + 0x150);
-    for (uint32_t i = 0; i < n && n < 4096; i++) {
-        const uint64_t part = *(uint64_t *)(uintptr_t)(parts + i * 48ull + 8);
-        if (part && *(uint32_t *)(uintptr_t)(part + 0x28) == key) return parts + i * 48ull;
-    }
-    return 0;
-}
-/* What the list helper takes off a row's x for the cursor (its picture's width, scaled). */
-static float door_cursor_shift(uint64_t entry) {
-    const float c = *(const float *)(image + door_width_c);
-    const uint64_t model = *(uint64_t *)(uintptr_t)(entry + 0x20);
-    if (!model) return c;
-    const uint64_t box = ((DoorBox)(image + door_box))(model, *(uint64_t *)(image + door_box_arg), 0);
-    if (!box) return c;
-    return (*(float *)(uintptr_t)(box + 0x160) - *(float *)(uintptr_t)(box + 0x150)) *
-           *(const float *)(image + door_width_k) + c;
-}
 /* Exit row (issue #164, asked for by @TruePCgamer): an "Exit game" row under Back in the game's own
  * pause menu, drawn by the game itself: the part PauseMenu_EXITGAME (the disc's own SYS_EXITGAME
  * picture, in the player's language) and its question PauseMenu_EXITGAME_Q (SYS_QS_EXITGAME), both
@@ -2494,13 +2564,32 @@ void tlg_door_menu_gone(void) {
     __atomic_store_n(&door_show_pending, 0, __ATOMIC_RELEASE);
     door_extending = 0;
 }
-/* The row's text place while its list is on screen: 1080p pixels (left edge, middle). */
+/* The row's text place while its list is on screen, in the game's 1920x1080 layout units (left edge,
+ * middle): the game's own place of the row (door_list). TLG_DOOR_LABEL=fixed: the place before issue
+ * 346, numbers measured at 3840x1600 (x 199 and the fixed row heights), drawn with a height-only scale. */
+static int tlg_door_label_fixed(void) {
+    static int fixed = -1;
+    if (fixed < 0) {
+        const char *mode = getenv("TLG_DOOR_LABEL");
+        fixed = mode && !strcmp(mode, "fixed");
+    }
+    return fixed;
+}
 int tlg_door_label(float *x, float *y, int *title) {
     const uint64_t now = host_ticks_ms();
     if (!door_extending || __atomic_load_n(&door_from_list, __ATOMIC_ACQUIRE) || now - door_cursor_seen > 150 ||
         now - door_list_seen > 150)
         return 0;
-    *x = 199.0f; *y = door_row; /* the other rows' text starts at 199 (measured at 3840x1600) */ *title = door_title;
+    if (tlg_door_label_fixed()) {
+        *x = 199.0f; *y = door_row;
+    } else {
+        if (now - __atomic_load_n(&door_label_seen, __ATOMIC_ACQUIRE) > 150) return 0;
+        const uint64_t packed = __atomic_load_n(&door_label_xy, __ATOMIC_RELAXED);
+        float xy[2];
+        memcpy(xy, &packed, sizeof xy);
+        *x = xy[0]; *y = xy[1];
+    }
+    *title = door_title;
     return 1;
 }
 
@@ -2950,7 +3039,8 @@ void runtime_restart(void) {
                           .hStdInput=GetStdHandle(STD_INPUT_HANDLE),.hStdOutput=GetStdHandle(STD_OUTPUT_HANDLE),
                           .hStdError=GetStdHandle(STD_ERROR_HANDLE)};
     PROCESS_INFORMATION process;
-    if (!line || !CreateProcessA(NULL,line,NULL,NULL,TRUE,0,NULL,NULL,&startup,&process)) {
+    /* CREATE_NO_WINDOW: the relaunched runner (python) opens no console window of its own; its output still goes to the handles above. */
+    if (!line || !CreateProcessA(NULL,line,NULL,NULL,TRUE,CREATE_NO_WINDOW,NULL,NULL,&startup,&process)) {
         fprintf(stderr,"runtime_restart: CreateProcess failed (%lu)\n",GetLastError()); _exit(1);
     }
     CloseHandle(process.hThread); CloseHandle(process.hProcess);
@@ -3068,6 +3158,13 @@ int main(int argc, char **argv) {
     if (argc == 6 && !strcmp(argv[1], "--import-shaders")) return tlg_import_shaders_list(argv[2], argv[3], argv[4], argv[5], 0, 1);
     if (argc == 8 && !strcmp(argv[1], "--import-shaders"))
         return tlg_import_shaders_list(argv[2], argv[3], argv[4], argv[5], (unsigned)strtoul(argv[6], NULL, 10), (unsigned)strtoul(argv[7], NULL, 10));
+    if (argc == 4 && !strcmp(argv[1], "--vkb-build-store")) return tlg_vkb_build_store(argv[2], argv[3], 0, 1);
+    if (argc == 7 && !strcmp(argv[1], "--vkb-build-store") && !strcmp(argv[3], "--recipes"))
+        return tlg_vkb_build_store(argv[2], argv[4], (unsigned)strtoul(argv[5], NULL, 10), (unsigned)strtoul(argv[6], NULL, 10));
+    if (argc == 6 && !strcmp(argv[1], "--vkb-build-store") && !strcmp(argv[3], "--list")) return tlg_vkb_build_list(argv[2], argv[4], argv[5], 0, 1);
+    if (argc == 8 && !strcmp(argv[1], "--vkb-build-store") && !strcmp(argv[3], "--list"))
+        return tlg_vkb_build_list(argv[2], argv[4], argv[5], (unsigned)strtoul(argv[6], NULL, 10), (unsigned)strtoul(argv[7], NULL, 10));
+    if (argc == 4 && !strcmp(argv[1], "--vkb-compare-stores")) return tlg_vkb_compare_stores(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--compare-meta")) return tlg_compare_meta(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--same-permutation")) return tlg_same_permutation(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--portable-recipes")) return tlg_portable_recipes(argv[2], argv[3]);
@@ -3452,13 +3549,19 @@ int main(int argc, char **argv) {
     if (gpu_enabled) install_reinit_lock(segments, ns);
     if (gpu_enabled) install_trico_guard(segments, ns);
     install_height_pull_fix(segments, ns);
-    install_impact_post_fix(segments, ns);
-    if (gpu_enabled) install_pc_door(segments, ns);
-    if (gpu_enabled) install_pause_quit(segments, ns);
+    install_physics_carry(segments, ns);
+    if (gpu_enabled) tlggpu_set_game_sema_signal(runtime_sema_signal); /* VKB: a backend wait keeps the game's job scheduler awake (issue 78) */
+    if (gpu_enabled) { void (*m)(uint64_t *,int)=NULL; volatile uint64_t *spin=NULL; runtime_sema_test_hooks(&m,&spin); tlggpu_set_sema_test(m,spin); } /* K4 test only */
+    if (gpu_enabled) tlggpu_install_hooks((uintptr_t)image, size); /* VKB: the engine-to-Vulkan backend's hooks (TLG_VKB=1 only) */
+    runtime_pad_set_image((uintptr_t)image, size); /* VKB: TLG_AUTO_START */
+    if (gpu_enabled) install_pc_door(segments, ns); /* both renderers (tabnul PR 33-36 for the new engine) */
+    if (gpu_enabled) install_pause_quit(segments, ns);  /* Exit rows (#164): game menus, both renderers */
     if (gpu_enabled) install_title_quit(segments, ns);
-    if (gpu_enabled) install_slowmo_step(segments, ns);
-    if (gpu_enabled) install_frame_cut(segments, ns);
-    if (gpu_enabled) install_mouse_camera(segments, ns);
+    /* tabnul's slow-motion step: old renderer only (the new engine has its own, native_game_time.cpp) */
+    if (gpu_enabled && !vkb_renderer()) install_slowmo_step(segments, ns);
+    /* Camera cut for the old renderer's AA history; the new engine runs BeginRecording itself */
+    if (gpu_enabled && !vkb_renderer()) install_frame_cut(segments, ns);
+    if (gpu_enabled) install_mouse_camera(segments, ns); /* game input, both renderers */
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif

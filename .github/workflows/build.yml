@@ -56,7 +56,9 @@ jobs:
             libxxhash-dev zlib1g-dev libx11-dev libxcb1-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
             libdecor-0-dev libegl-dev libgl-dev libdrm-dev libgbm-dev libpulse-dev libasound2-dev \
-            libpipewire-0.3-dev libudev-dev libdbus-1-dev libusb-1.0-0-dev libzstd-dev xvfb
+            libpipewire-0.3-dev libudev-dev libdbus-1-dev libusb-1.0-0-dev libzstd-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxkbcommon-x11-0 \
+            libabsl-dev nlohmann-json3-dev make build-essential xvfb
       # Issue #110: a release tag must be vX.Y.Z-release (a plain vX.Y.Z breaks older launchers).
       # Checked first, so a wrong tag stops in a minute instead of after the build.
       - name: Release tag form
@@ -189,6 +191,7 @@ jobs:
             mingw-w64-clang-x86_64-zydis mingw-w64-clang-x86_64-spirv-tools
             mingw-w64-clang-x86_64-spirv-headers mingw-w64-clang-x86_64-spirv-cross
             mingw-w64-clang-x86_64-zstd
+            mingw-w64-clang-x86_64-abseil-cpp mingw-w64-clang-x86_64-nlohmann-json
       - name: Build
         env:
           MSYS2_ROOT: ${{ runner.temp }}/msys64

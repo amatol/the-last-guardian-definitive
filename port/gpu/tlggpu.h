@@ -28,6 +28,10 @@ int tlggpu_quit_requested(void);
 uintptr_t tlggpu_resolve(const char *scoped_nid);
 /* Called first by the loader's SIGSEGV handler: 1 when a GPU page-tracking fault was handled. */
 int tlggpu_handle_fault(void *ucontext, void *address);
+/* Debug switch TLG_VKB_GPU_READ_TRAP (issue 83): asked first by the loader's fault handler. 1 when the fault was an access to
+ * memory the graphics card writes (noted, then single-stepped) or the single step after it. Linux: the ucontext, SIGSEGV or
+ * SIGTRAP and the fault address; Windows: the EXCEPTION_POINTERS (sig and address unused). 0 at once when the switch is off. */
+int tlggpu_read_trap(void *info, int sig, void *address);
 /* TLG_WRITE_LOG=1: prints the logged GPU-side writes to guest memory near the fault. */
 void tlggpu_dump_guest_writes(void *ucontext);
 /* Keyboard text entry through the game window (IME dialog). begin returns 0 when
@@ -118,8 +122,16 @@ void tlggpu_audio_settings(TlgGpuAudioSettings *settings);
 typedef void (*TlgGpuWaitBegin)(const char *kind, const void *object, const char *name, uintptr_t frame);
 typedef void (*TlgGpuWaitEnd)(void);
 void tlggpu_set_wait_hooks(TlgGpuWaitBegin begin, TlgGpuWaitEnd end);
+/* The game's kernel semaphores (src/runtime_sema.c): the GPU library signals one as the game's own signal call does
+ * (VKB: a backend wait that holds a game worker keeps the game's job scheduler awake, issue 78). */
+typedef int32_t (*TlgGpuGameSemaSignal)(uint32_t id, int32_t count);
+void tlggpu_set_game_sema_signal(TlgGpuGameSemaSignal signal);
+/* K4 hand-off test (native_test_delay.cpp, /test_delay?sema_spin=us): the semaphores' meters (TSC cycles) and their spin-before-sleep setting */
+void tlggpu_set_sema_test(void (*meters)(uint64_t *out, int n), volatile uint64_t *spin_cycles);
 /* The game executable's address range, so diagnostics (TLG_FAULT_PROFILE) print guest offsets. */
 void tlggpu_set_guest_image(uintptr_t base, uint64_t size);
+/* VKB: the engine-to-Vulkan backend's guest hooks (TLG_VKB=1; the hooks file of the game), once the eboot is loaded and patched. Nothing without TLG_VKB. */
+void tlggpu_install_hooks(uintptr_t image_base, uint64_t image_size);
 /* Flip requests from the game, flips handed to the presenter, presents done, vblank ticks,
  * page-protection faults being handled now and handled so far. */
 typedef struct { uint64_t submitted, shown, presented, vblanks, faults_in_progress, faults_handled; } TlgGpuFrameCounters;

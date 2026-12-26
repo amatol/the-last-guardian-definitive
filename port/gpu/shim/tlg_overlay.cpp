@@ -3,6 +3,7 @@
 #include "../../src/runtime_menu.h"
 
 #include <algorithm>
+#include <deque>
 #include <atomic>
 #include <cfloat>
 #include <chrono>
@@ -19,6 +20,8 @@
 
 #include <SDL3/SDL.h>
 #include "tlg_settings.h"
+#include "native/native_vkb.h" // VKB: Core::Vkb::On (their settings greyed under the backend)
+#include "native/native_vkb_postfx.h" // VKB: the backend's SMAA 1x and CAS switches (those rows stay usable)
 #include "tlg_lab.h"
 #include "tlg_fun.h"
 #include "tlg_lang.h"
@@ -51,12 +54,6 @@ asm(".section .rdata,\"dr\"\n"
     ".incbin \"" TLG_FONT_PATH "\"\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".text\n");
 #else
 asm(".section .rodata\n"
@@ -68,21 +65,14 @@ asm(".section .rodata\n"
     ".hidden tlg_font_ttf_end\n"
     ".global tlg_font_ttf_end\n"
     "tlg_font_ttf_end:\n"
-    ".balign 16\n"
-    ".hidden tlg_font_bold_ttf\n"
-    ".global tlg_font_bold_ttf\n"
-    "tlg_font_bold_ttf:\n"
-    ".incbin \"" TLG_FONT_BOLD_PATH "\"\n"
-    ".hidden tlg_font_bold_ttf_end\n"
-    ".global tlg_font_bold_ttf_end\n"
-    "tlg_font_bold_ttf_end:\n"
     ".previous\n");
 #endif
 extern "C" const unsigned char tlg_font_ttf[];
 extern "C" const unsigned char tlg_font_ttf_end[];
-// DejaVu Sans Bold: the "PC Settings" row in the game's own Options menu.
-extern "C" const unsigned char tlg_font_bold_ttf[];
-extern "C" const unsigned char tlg_font_bold_ttf_end[];
+
+namespace Core::Vkb::Aa {
+bool PicturePart(char part); // VKB: native_vkb_aa.h (not included here: it brings the backend's own Vulkan headers)
+}
 
 namespace TlgOverlay {
 
@@ -94,8 +84,10 @@ namespace {
 
 std::mutex imgui_mutex; // the ImGui context: window thread (input) and present thread
 bool initialized = false;
+VkFormat overlay_color_format = VK_FORMAT_UNDEFINED; // the colour format the overlay's pipeline draws into (imgui_mutex)
+[[maybe_unused]] bool cjk_font_merged = false; // a system font with Japanese characters is in the menu font
 std::atomic<bool> menu_open{false};
-ImFont* door_font = nullptr; // DejaVu Sans Bold, for the PC Settings row in the game's Options menu
+ImFont* door_font = nullptr; // DejaVu Sans (regular, owner 12-26), for the PC Settings row in the game's Options menu
 // tlg: the Fun move bar (F12): Trico's working moves as icons; the mouse goes to it while it is up.
 std::atomic<bool> move_bar_open{false};
 ImTextureData* move_icons = nullptr; // TlgFunIcons atlas, made on first use (present thread)
@@ -179,6 +171,14 @@ float base_scale = 1.0f;
 // Present rate for the FPS counter.
 std::chrono::steady_clock::time_point last_present{};
 float frame_ms_avg = 0.0f;
+// Frame generation: every image on screen (real and generated) for the "Frame gen" line; shown while generated images came in the last half second
+std::atomic<bool> presenting_generated{false};
+std::atomic<const char*> fg_name{""}; ///< the running frame generation and its version ("DLSS", "FSR 3.1.4"), for the "Frame gen" line
+std::chrono::steady_clock::time_point last_shown{}, last_generated{};
+float shown_ms_avg = 0.0f;
+// VKB: the backend's AA of the newest game frame it ran on (NoteBackendAa), and when
+std::atomic<const char*> backend_aa_name{nullptr};
+std::atomic<std::chrono::steady_clock::rep> backend_aa_at{0};
 
 // The PC Settings row was chosen (game thread): the present thread opens the menu.
 std::atomic<bool> door_request{false};
@@ -661,6 +661,49 @@ void FloatSliderRow(const char* label, std::atomic<float>& value, const TlgGraph
     ImGui::PopID();
 }
 
+// Display > Resolution (issue 368): the output size for the next start, so a start without the
+// launcher's window (Steam Deck, RecompLauncher's direct start) can change it too. The launcher's
+// resolution patch sets the size at start, under both engines; the pick waits in tlg.ini until the
+// launcher takes it (TlgSettings::ResolutionPending, tlg_run.load_settings).
+void ResolutionRow() {
+    namespace G = TlgGraphics;
+    auto& s = TlgSettings::Get();
+    static const std::vector<std::string> labels = [] {
+        std::vector<std::string> out;
+        for (const std::string_view size : G::OutputSizes) {
+            int w = 0, h = 0;
+            std::sscanf(std::string(size).c_str(), "%dx%d", &w, &h);
+            const float ratio = float(w) / float(h);
+            out.push_back(std::to_string(w) + " x " + std::to_string(h) +
+                          (ratio > 3.4f ? " (32:9)" : ratio > 2.2f ? " (21:9)" : ratio > 1.7f ? " (16:9)" : " (16:10)"));
+        }
+        return out;
+    }();
+    const int count = int(G::OutputSizes.size());
+    const int running = s.startup_resolution;
+    const int shown = s.resolution >= 0 ? s.resolution.load() : running;
+    int ow = 0, oh = 0;
+    TlgSettings::OutputSize(ow, oh);
+    const std::string now = std::to_string(ow) + " x " + std::to_string(oh);
+    Row(TR("Resolution (requires restart)"));
+    if (!ImGui::BeginCombo("##value", shown >= 0 ? labels[shown].c_str() : now.c_str())) {
+        if (const int i = StepPick(StepDir(), shown, count); i >= 0) Store(s.resolution, i, true);
+    } else {
+        for (int i = 0; i < count; ++i) {
+            if (ImGui::Selectable(labels[i].c_str(), i == shown) && i != shown) Store(s.resolution, i, true);
+        }
+        ImGui::EndCombo();
+    }
+    static std::string help;
+    help = TR("The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.");
+    help += std::string(" ") + TR("Now:") + " " + now + ".";
+    if (const char* forced = std::getenv("TLG_RESOLUTION"); forced && forced[0]) {
+        help += std::string(" ") + TR("TLG_RESOLUTION is set outside the game and wins at the next start:") + " " + forced + ".";
+    }
+    Help(help.c_str(), {labels[1], labels[1]});
+    ImGui::PopID();
+}
+
 const char* UpscalerLabel(int upscaler) {
     switch (upscaler) {
     case TlgSettings::UpscalerFsr3: return "FSR 3.1";
@@ -675,19 +718,83 @@ const char* UpscalerLabel(int upscaler) {
 
 
 const Vulkan::Instance* overlay_instance = nullptr; // for the overlay's measurements
+std::mutex stats_device_mutex;
+// VKB: the graphics queue's lock (SetQueueMutex); their renderer's unless the backend's presenter set its own
+std::atomic<std::mutex*> queue_mutex{&Vulkan::Scheduler::submit_mutex};
+std::optional<TlgPerfStats::Device> stats_device; // VKB: the same without a Vulkan::Instance
+
+// 1% low: the present intervals of the last 10 s; the slowest 1% of them, averaged, as a frame rate (recomputed twice a second)
+std::deque<std::pair<std::chrono::steady_clock::time_point, float>> low1_frames;
+std::mutex low1_mutex;
+float low1_fps = -1.0f;
+std::chrono::steady_clock::time_point low1_computed{};
+
+void NoteFrameTime(std::chrono::steady_clock::time_point now, float ms) {
+    std::scoped_lock lock{low1_mutex};
+    low1_frames.emplace_back(now, ms);
+    while (!low1_frames.empty() && now - low1_frames.front().first > std::chrono::seconds(10)) {
+        low1_frames.pop_front();
+    }
+    if (now - low1_computed < std::chrono::milliseconds(500)) {
+        return;
+    }
+    low1_computed = now;
+    if (low1_frames.size() < 100) {
+        low1_fps = -1.0f; // under 100 frames there is no slowest 1%
+        return;
+    }
+    std::vector<float> times;
+    times.reserve(low1_frames.size());
+    for (const auto& frame : low1_frames) {
+        times.push_back(frame.second);
+    }
+    const size_t slowest = std::max<size_t>(1, times.size() / 100);
+    std::nth_element(times.begin(), times.begin() + slowest, times.end(), std::greater<float>());
+    double sum = 0.0;
+    for (size_t i = 0; i < slowest; ++i) {
+        sum += times[i];
+    }
+    low1_fps = sum > 0.0 ? float(1000.0 * double(slowest) / sum) : -1.0f;
+}
+
+bool BackendRuns(); // VKB: below, with the greying helpers
+
+float Low1Fps() {
+    std::scoped_lock lock{low1_mutex};
+    return low1_fps;
+}
 
 // The performance overlay's text with the current settings (also the menu's preview).
 std::string OverlayText() {
     namespace P = TlgPerfStats;
     const auto& s = TlgSettings::Get();
     const unsigned items = s.overlay_items;
-    if ((items & (P::Gpu | P::Cpu | P::Ram | P::Vram)) && overlay_instance) {
-        P::Start(*overlay_instance);
+    if (items & (P::Gpu | P::Cpu | P::Ram | P::Vram)) {
+        if (overlay_instance) {
+            P::Start(*overlay_instance);
+        } else {
+            std::scoped_lock lock{stats_device_mutex};
+            if (stats_device) {
+                P::Start(*stats_device);
+            }
+        }
     }
     P::Sample sample = P::Latest();
     sample.fps = frame_ms_avg > 0.0f ? 1000.0f / frame_ms_avg : 0.0f;
+    sample.low1_fps = Low1Fps();
+    if (shown_ms_avg > 0.0f && std::chrono::steady_clock::now() - last_generated < std::chrono::milliseconds(500)) {
+        sample.fg_fps = 1000.0f / shown_ms_avg;
+        sample.fg_name = fg_name.load(std::memory_order_relaxed);
+    }
     sample.frame_ms = frame_ms_avg;
-    sample.upscaler = UpscalerLabel(s.upscaler);
+    if (BackendRuns()) { // VKB: the AA the backend ran (not the stored choice: it may hand over to another one, or run none)
+        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+        const char* name = backend_aa_name.load(std::memory_order_acquire);
+        const auto age = std::chrono::steady_clock::duration(now - backend_aa_at.load(std::memory_order_relaxed));
+        sample.upscaler = name != nullptr && age < std::chrono::milliseconds(500) ? name : "";
+    } else {
+        sample.upscaler = UpscalerLabel(s.upscaler);
+    }
     return P::Format(sample, items, s.overlay_layout == 0);
 }
 
@@ -720,7 +827,7 @@ void PresetRows() {
         }
         ImGui::EndCombo();
     }
-    Help(TR("Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher."));
+    Help(TR("Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher."));
     ImGui::PopID();
     static char name[48] = "";
     Row(TR("Save as preset"));
@@ -749,30 +856,61 @@ void PresetRows() {
     ImGui::PopID();
 }
 
+// VKB: settings of their renderer that the engine-to-Vulkan backend (TLG_VKB=1) does not have yet are greyed while it runs (merge plan M3 (7));
+// each comes back when the backend has it (M7). The ones the game's Lua scripts apply (field of view, game effects, wind) work with both.
+bool BackendRuns() {
+    static const bool on = Core::Vkb::On();
+    return on;
+}
+void BeginTheirs() {
+    ImGui::BeginDisabled(BackendRuns());
+}
+void EndTheirs() {
+    ImGui::EndDisabled();
+}
+void TheirsNote() {
+    if (BackendRuns()) {
+        ImGui::TextDisabled("%s", TR("Greyed: not available with the Arico Engine yet."));
+    }
+}
+
 void ImageTab() {
     namespace G = TlgGraphics;
     auto& s = TlgSettings::Get();
     const auto& d = Defaults();
+    TheirsNote();
     ImGui::SeparatorText(TR("Preset"));
+    BeginTheirs();
     if (BeginRows("##preset")) {
         PresetRows();
         ImGui::EndTable();
     }
+    EndTheirs();
     ImGui::SeparatorText(TR("Display"));
     if (BeginRows("##display")) {
         static const char* const modes[] = {TR("Windowed"), TR("Borderless window"), TR("Fullscreen")};
         ChoiceRow(TR("Display mode"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
                   nullptr, G::DisplayModeCount, TR("Windowed, borderless window or exclusive fullscreen."), d.display_mode);
+        ResolutionRow();
         CheckRow("VSync", s.vsync, TR("Waits for the monitor: no tearing, a little more input delay."), d.vsync);
         CheckRow("HDR", s.hdr,
                  TR("The game's own HDR10 output, used when HDR is on in Windows display settings. Applies after a restart."), d.hdr);
-        static const char* const fg_labels[] = {TR("Off"), "DLSS", "FSR 3.1"};
+        BeginTheirs(); // VKB: frame generation through the end of the display rows
+        // the FSR version that runs: the Vulkan backend's portable FSR 3.1.4 (vkb_fsr_fg.cpp), the normal renderer's FSR 3.1.6 bridge (vk_fsr_frame_gen.cpp)
+        static const char* const fg_labels[] = {TR("Off"), "DLSS", BackendRuns() ? "FSR 3.1.4" : "FSR 3.1.6"};
         static const int fg_values[] = {0, 1, 2};
         // tlg: greyed out and shown as Off while the game runs at 30 FPS (launch mode or Frame
         // rate limit): the game treats it as off then (TlgSettings::EffectiveFrameGeneration) and
         // the stored choice comes back with a higher rate. DLSS alone is greyed on a card without
         // DLSS frame generation.
         {
+            // VKB: the backend follows this row live (F2b G5, native_vkb_dlss_glue.cpp LiveFgSwitch), so it stays usable under it while HDR is greyed
+            // (TLG_VKB_FG_LIVE=0: greyed as before)
+            static const bool backend_fg_live = BackendRuns() && [] {
+                const char* e = std::getenv("TLG_VKB_FG_LIVE");
+                return e == nullptr || e[0] != '0';
+            }();
+            if (backend_fg_live) EndTheirs();
             const bool blocked = TlgSettings::FrameGenerationBlocked();
             const bool dlss_fg = s.dlss_fg_supported != 0;
             const int stored = s.frame_generation;
@@ -782,6 +920,10 @@ void ImageTab() {
             fg_help += ' ';
             fg_help += blocked ? TR("Off now: the game runs at 30 FPS (frame rate mode or Frame rate limit), too low for frame generation. Your choice comes back at a higher frame rate.")
                                : TR("With VSync on, the screen's refresh rate must be at least twice the game's frame rate.");
+            if (backend_fg_live) {
+                fg_help += ' ';
+                fg_help += TR("With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.");
+            }
             Row(TR("Frame generation"));
             ImGui::BeginDisabled(blocked);
             const bool fg_open = ImGui::BeginCombo("##value", fg_labels[shown]);
@@ -802,13 +944,20 @@ void ImageTab() {
             ImGui::EndDisabled();
             Help(fg_help.c_str(), {ChoiceLabel(fg_labels, fg_values, 3, d.frame_generation), ""});
             ImGui::PopID();
+            if (backend_fg_live) BeginTheirs();
         }
+        EndTheirs();
         ImGui::EndTable();
     }
     const int iw = s.image_width, ih = s.image_height, ww = s.window_width, wh = s.window_height;
     // tlg: only spatial filters on the final image. The temporal upscalers (FSR 3/4, DLSS) work on
     // the scene color (vk_temporal_upscaler), so they are not offered here.
     ImGui::SeparatorText(TR("Sharpening"));
+    BeginTheirs(); // VKB: sharpening, upscaling and anti-aliasing
+    // VKB: the backend sharpens as the normal renderer (the AA step's RCAS, else CAS in its presenter, vkb_postfx.h), so these rows stay usable under it
+    // (TLG_VKB_CAS=0: greyed as before)
+    static const bool backend_cas = BackendRuns() && Core::Vkb::PostFx::CasSwitch();
+    if (backend_cas) EndTheirs();
     if (BeginRows("##scaling")) {
         // tlg: one Sharpening setting (2026-11-07): with DLSS / FSR / TAA it is their own RCAS in
         // the AA step (scene only, the UI stays crisp), with Built-in AMD CAS on the final picture.
@@ -834,6 +983,7 @@ void ImageTab() {
         ImGui::EndDisabled();
         ImGui::EndTable();
     }
+    if (backend_cas) BeginTheirs();
     ImGui::SeparatorText(TR("Upscaling and anti-aliasing"));
     if (BeginRows("##antialiasing")) {
         namespace S = TlgSettings;
@@ -862,6 +1012,13 @@ void ImageTab() {
                 if (method_upscalers[i] == upscaler) method = i;
             }
         }
+        // VKB (issue 188): the backend upscales too (native_vkb_aa.h UpscalePs), so the method and quality rows are usable under it; TLG_VKB_UPSCALE=0
+        // (the old way: the launcher draws at the output size) keeps them greyed
+        static const bool backend_upscale = BackendRuns() && [] {
+            const char* e = std::getenv("TLG_VKB_UPSCALE");
+            return e == nullptr || e[0] != '0';
+        }();
+        if (backend_upscale) EndTheirs();
         Row(TR("Upscale method"));
         const auto method_supported = [&](int i) {
             return (i != MethodDlss || s.dlss_supported) && (i != MethodFsr4 || s.fsr4_supported) &&
@@ -935,6 +1092,7 @@ void ImageTab() {
         ImGui::EndDisabled();
         Help(quality_help.c_str());
         ImGui::PopID();
+        if (backend_upscale) BeginTheirs();
         // Off: no anti-aliasing at all (the game's SMAA cleared too, user 2026-11-22); Game's own:
         // the game's SMAA only. Both are upscaler Off, told apart by game_smaa.
         static const char* const aa_labels[] = {TR("Off"), TR("Game's own (SMAA)"), "DLAA (NVIDIA)", "FSR 3.1",
@@ -944,14 +1102,21 @@ void ImageTab() {
         constexpr int aa_count = int(std::size(aa_values));
         constexpr int aa_game = 1;
         // An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10).
-        const bool aa_free = method == MethodOff;
+        // VKB: the backend switches its AA live (native_vkb_aa.cpp FollowMenu), so this row stays usable under it while the rest of the block is greyed
+        // (TLG_VKB_AA_LIVE=0: greyed as before); with an upscale method it switches the upscaler live (issue 188)
+        static const bool backend_aa_live = BackendRuns() && [] {
+            const char* e = std::getenv("TLG_VKB_AA_LIVE"); // the rule of DlssGlue::LiveAaSwitch
+            return e == nullptr || e[0] != '0';
+        }();
+        const bool aa_free = method == MethodOff || backend_aa_live;
         int aa_index = 0;
         for (int i = aa_game + 1; i < aa_count && aa_free; ++i) {
             if (aa_values[i] == upscaler) aa_index = i;
         }
         if (aa_free && upscaler == S::UpscalerOff && s.game_smaa) aa_index = aa_game;
         Row(TR("Anti-aliasing"));
-        ImGui::BeginDisabled(method != MethodOff);
+        if (backend_aa_live) EndTheirs();
+        ImGui::BeginDisabled(!aa_free);
         const auto aa_supported = [&](int i) {
             return (aa_values[i] != S::UpscalerDlss || s.dlss_supported) &&
                    (aa_values[i] != S::UpscalerFsr4 || s.fsr4_supported) &&
@@ -973,19 +1138,34 @@ void ImageTab() {
             ImGui::EndCombo();
         }
         ImGui::EndDisabled();
+        if (backend_aa_live) BeginTheirs();
         Help(TR("Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing."),
              {s.dlss_supported ? "DLAA (NVIDIA)" : aa_labels[s.fsr4_supported ? 4 : 3], ""});
         ImGui::PopID();
+        // VKB: the backend's presenter runs SMAA 1x too (vkb_postfx.h), so the row stays usable under it (TLG_VKB_SMAA=0: greyed as before)
+        static const bool backend_smaa = BackendRuns() && Core::Vkb::PostFx::SmaaSwitch();
+        if (backend_smaa) EndTheirs();
         CheckRow("SMAA 1x", s.smaa,
                  TR("Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060)."), d.smaa, false);
+        if (backend_smaa) BeginTheirs();
         ImGui::EndTable();
     }
+    EndTheirs();
     ImGui::SeparatorText(TR("Enhancements"));
     if (BeginRows("##enhancements")) {
         static const char* const shadow_labels[] = {TR("Game (2048)"), "4096", "8192"};
         static const int shadow_values[] = {1, 2, 4};
-        ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
-                  TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize); the new engine also has
+        // 1024 (shadow_scale 0, issue 373: the game's size halved for weak graphics chips; the Classic renderer keeps the game's 2048 for it)
+        static const char* const shadow_labels_new[] = {"1024", TR("Game (2048)"), "4096", "8192"};
+        static const int shadow_values_new[] = {0, 1, 2, 4};
+        if (BackendRuns()) {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels_new, shadow_values_new, 4,
+                      TR("Draws the shadow maps at half, 2x or 4x the game's 2048x2048 (default: Game). 1024 is for weak graphics chips such as the Steam Deck: a few % more FPS (3 to 11% measured on an AMD laptop chip, the most at low render sizes), softer shadows, and small shadows (grass, hands) fade. 4096 and 8192 give much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game or lower: running out causes stutter and crashes."), d.shadow_scale, 1);
+        } else {
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
+                      TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+        }
         SliderRow(TR("Field of view"), s.fov, 50, 110, "%d°",
                   TR("Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu)."), d.fov, 70);
         ImGui::EndTable();
@@ -1012,6 +1192,12 @@ void ImageTab() {
         static const int lite_values[] = {0, 1};
         ChoiceRow(TR("Lite shadows"), s.shadow_lite, lite_labels, lite_values, 2,
                   TR("Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. Off is as shipped."), d.shadow_lite, 0);
+        static const char* const stagger_labels[] = {TR("Every frame (default)"), TR("Staggered (faster)")};
+        static const int stagger_values[] = {0, 1};
+        ImGui::BeginDisabled(!BackendRuns()); // only the Arico Engine has it
+        ChoiceRow(TR("Shadow timing"), s.shadow_stagger, stagger_labels, stagger_values, 2,
+                  TR("Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped."), d.shadow_stagger, 0);
+        ImGui::EndDisabled();
         SliderRow(TR("Haze color fringe"), s.haze_fringe, 0, 100, "%d%%",
                   TR("The game's chromatic aberration on the light haze: yellow and blue edges around objects against fog, strongest toward the screen edges. Sharp anti-aliasing (DLAA, DLSS) makes it stand out more. Default 0% gives clean edges; 100% is as shipped."), d.haze_fringe, 100);
         ImGui::EndTable();
@@ -1032,7 +1218,13 @@ void ImageTab() {
         ImGui::EndTable();
     }
     ImGui::SeparatorText(TR("Textures"));
+    BeginTheirs(); // VKB: LOD bias, anisotropy (texture packs: below)
     if (BeginRows("##textures")) {
+        // VKB (issue 188): the backend applies both rows as the normal renderer (native_vkb_aa.cpp LookFor: the bias while its DLAA or FSR native AA
+        // runs, the anisotropy rule on every sampler), so they stay usable under it; TLG_VKB_PICTURE_SETTINGS without b / a: greyed as before (b is off by default: hair and fur sparkle)
+        static const bool backend_bias = BackendRuns() && Core::Vkb::Aa::PicturePart('b');
+        static const bool backend_aniso = BackendRuns() && Core::Vkb::Aa::PicturePart('a');
+        if (backend_bias) EndTheirs();
         Row(TR("Texture LOD bias (DLAA)"));
         int bias = s.lod_bias;
         char bias_text[32];
@@ -1046,10 +1238,13 @@ void ImageTab() {
         Help(TR("Sharper (below 0) or softer (above 0) scene textures under DLAA; no effect without DLAA. -1.00 is NVIDIA's advice for native resolution. Lower brings out fine detail, mostly on grass (-3.00 has 31% more fine detail than +1.00), but can shimmer in motion."), bias_marks);
         ResetButtons(s.lod_bias, d.lod_bias.load(), std::optional<int>(0), bias_marks);
         ImGui::PopID();
+        if (backend_bias) BeginTheirs();
         static const char* const aniso_labels[] = {TR("Game"), "2x", "4x", "8x", "16x"};
         static const int aniso_values[] = {0, 2, 4, 8, 16};
+        if (backend_aniso) EndTheirs();
         ChoiceRow(TR("Anisotropic filtering"), s.aniso, aniso_labels, aniso_values, 5,
                   TR("Keeps ground and wall textures sharp at shallow angles. The game uses trilinear and 4x. In our tests (a stone path, a pillar hall) 16x looked the same as Game; it stays on because the cost is very small."), d.aniso, 0);
+        if (backend_aniso) BeginTheirs();
         static const auto pack_names = [] {
             std::vector<std::string> names{TR("Off (default)")};
             for (const auto& name : TlgSettings::TexturePackNames()) names.push_back(name);
@@ -1065,11 +1260,19 @@ void ImageTab() {
             for (int i = 0; i < int(pack_names.size()); ++i) values.push_back(i);
             return values;
         }();
+        // VKB: the backend loads packs too (native_vkb_texture_pack.cpp), so this row stays usable under it (TLG_VKB_TEXTURE_PACK=0: greyed as before)
+        static const bool backend_pack = BackendRuns() && [] {
+            const char* e = std::getenv("TLG_VKB_TEXTURE_PACK"); // the rule of Core::Vkb::TexturePack::On
+            return e == nullptr || e[0] != '0';
+        }();
+        if (backend_pack) EndTheirs();
         ChoiceRow(TR("Texture pack"), s.texture_pack, pack_labels.data(), pack_values.data(),
                   int(pack_labels.size()),
                   TR("AI-upscaled versions of the game's textures, made from your own copy of the game (ps4-texturepack-generator, docs/texture-pack.md); the game files are not changed. Switches live; textures appear as they load (a second or two)."), d.texture_pack, 0);
+        if (backend_pack) BeginTheirs();
         ImGui::EndTable();
     }
+    EndTheirs();
     ImGui::SeparatorText(TR("Color"));
     if (BeginRows("##color")) {
         CheckRow(TR("Color adjustments"), s.color_adjust,
@@ -1089,7 +1292,7 @@ void ImageTab() {
         InfoRow(TR("Game image"), text);
         std::snprintf(text, sizeof(text), "%d x %d", ww, wh);
         InfoRow(TR("Windowed"), text);
-        InfoRow(TR("Sharpening"), !s.sharpen ? TR("off") : s.rcas_applied ? TR("applied (CAS)") : TlgSettings::AaSharpenedRecently() ? TR("applied (RCAS, in the AA step)") : TR("not applied"));
+        InfoRow(TR("Sharpening"), !s.sharpen || (BackendRuns() && !Core::Vkb::PostFx::CasSwitch()) ? TR("off") : s.rcas_applied ? TR("applied (CAS)") : TlgSettings::AaSharpenedRecently() ? TR("applied (RCAS, in the AA step)") : TR("not applied"));
         ImGui::EndTable();
     }
 }
@@ -1176,6 +1379,7 @@ void PerformanceTab() {
         static const char* const queued_labels[] = {TR("1 (lowest latency)"), "2", TR("Unlimited")};
         ChoiceRow(TR("Frames queued"), s.frames_queued, queued_labels, G::FramesQueued.data(),
                   int(G::FramesQueued.size()), TR("More frames queued: steadier FPS, slower response to input."), d.frames_queued);
+        BeginTheirs(); // VKB: the readback batch
         static const char* const batch_labels[] = {TR("Off (recommended)"), "16 MB",
                                                    TR("64 MB (not recommended)")};
         ChoiceRow(TR("GPU readback batch"), s.readback_batch, batch_labels,
@@ -1183,16 +1387,16 @@ void PerformanceTab() {
                   TR("When the game reads GPU-written memory, also copy back the other GPU-written data around it. "
                      "Off is fastest (2-5 FPS more in tests); 64 MB is not recommended."),
                   d.readback_batch);
-        static const char* const slow_labels[] = {TR("30 FPS during slow motion (advised)"),
+        EndTheirs();
+        static const char* const slow_labels[] = {TR("Keep the slow motion (advised)"),
                                                   TR("Skip the slow motion")};
         static const int slow_values[] = {0, 1};
         ChoiceRow(TR("Slow-motion freeze fix (60 FPS / unlocked)"),
                   s.slow_motion, slow_labels, slow_values, 2,
-                  TR("Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and can "
-                     "freeze the game. The same bug made the PS4 60 FPS patches freeze here. The moments: the jump to "
-                     "Trico's tail (s06_FallingBridge, cutscene fb_110) and the collapsing bridge (s10_Pit). "
-                     "Issues #39 and #40. At 30 FPS nothing changes. Applies when the scene starts."),
+                  TR("Two moments play in slow motion: the jump to Trico's tail (s06_FallingBridge) and the "
+                     "collapsing bridge (s10_Pit). Applies when the scene starts."),
                   d.slow_motion);
+        BeginTheirs(); // VKB: their texture cache and buffer memory
         CheckRow(TR("Texture cleanup after loads"), s.texture_cleanup,
                  TR("After each stage or checkpoint load, frees the textures of earlier stages that the new one does "
                     "not use. Without it they stay in video memory until it runs short. In one test it kept 69 FPS "
@@ -1203,12 +1407,16 @@ void PerformanceTab() {
         CheckRow(TR("Keep GPU-only textures"), s.keep_gpu_textures,
                  TR("Keeps a texture the GPU drew into while its only correct copy is on the GPU (a game write right next to it blocks the copy back), until video memory is almost full. Without it, cleanup can throw that picture away and the game gets old data back. From SpartanPort (@maze1377). On by default; turn it off if video memory runs full more often."),
                  d.keep_gpu_textures);
+        EndTheirs();
+        // works with both renderers: with the Vulkan backend it turns on its shader store on disk, its pre-build from the shader list and
+        // its import of recorded shader recipes (gpu/native/native_vkb_shader_prebuild.h)
         CheckRow(TR("Build shaders ahead"), s.shader_prebuild,
                  TR("At start, builds the shaders of the shader list that comes with the port in the background, so "
                     "places you see for the first time stutter less. The first start after an update or after "
                     "clearing the shader cache takes longer: loading a stage waits until the build is done. The list "
                     "holds only build recipes, no game code. Applies at the next start. On by default."),
                  d.shader_prebuild);
+        BeginTheirs(); // VKB: their buffer memory test switches
         // Test switches for the buffer memory return of v0.5.2 (SotC port), issue #38.
         CheckRow(TR("Debug: give back freed buffer memory"), s.arena_release,
                  TR("Since v0.5.2: when the game frees memory, its graphics card copy goes too. Test switch (issue #38): "
@@ -1220,7 +1428,19 @@ void PerformanceTab() {
                     "start-up limits. Test switch (issue #38): off uses only the start-up limits (the behaviour before "
                     "v0.5.2), so textures are cleaned up sooner."),
                  d.gc_live_budget);
+        EndTheirs();
         ImGui::EndTable();
+    }
+    if (BackendRuns()) {
+        // VKB: why the rows above stay greyed with the Vulkan backend (vkb_device.cpp NoteUnusedRendererSwitches logs the changed ones)
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", TR("Greyed with the Arico Engine because it has nothing for them to do. GPU readback batch: the graphics card "
+                                     "uses the game's memory in place, so the normal renderer's copying back is not needed; the "
+                                     "game's own read-backs wait for the card through the backend's own calls. Texture cleanup after loads, Keep "
+                                     "GPU-only textures, Debug: texture cleanup follows the driver: it keeps no texture cache; every texture "
+                                     "is freed together with the game's own texture, never earlier. Debug: give back freed buffer memory: "
+                                     "it keeps no graphics card copy of the game's memory."));
+        ImGui::PopTextWrapPos();
     }
 }
 
@@ -1236,10 +1456,11 @@ void OverlayTab() {
     ImGui::SeparatorText(TR("What to show"));
     if (ImGui::BeginTable("##overlay_items", 2, ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableNextColumn();
-        static const char* const names[] = {"FPS", TR("Frametime"), "Upscaler", TR("GPU (name and use)"), TR("CPU (game)"),
-                                            TR("RAM (game / total)"), TR("VRAM (used / available)")};
-        for (unsigned item = 0; item < 7; ++item) {
-            const unsigned bit = 1u << item;
+        // in TlgPerfStats::ItemOrder
+        static const char* const names[] = {"FPS", TR("1% low (slowest frames, last 10 s)"), TR("Frametime"), "Upscaler", TR("GPU (name and use)"),
+                                            TR("CPU (game)"), TR("RAM (game / total)"), TR("VRAM (used / available)")};
+        for (unsigned item = 0; item < std::size(TlgPerfStats::ItemOrder); ++item) {
+            const unsigned bit = TlgPerfStats::ItemOrder[item];
             bool on = (s.overlay_items & bit) != 0;
             if (StepCheckbox(names[item], &on)) {
                 s.overlay_items = on ? (s.overlay_items | bit) : (s.overlay_items & ~bit);
@@ -2046,7 +2267,7 @@ void FunTab() {
 
 int RestartChanges() {
     const auto& s = TlgSettings::Get();
-    return (s.render_resolution != s.startup_render_resolution) + (s.engine_fps != s.startup_engine_fps) +
+    return TlgSettings::ResolutionPending() + (s.engine_fps != s.startup_engine_fps) +
            (s.deferred_readback != s.startup_deferred_readback) + (s.stale_readback != s.startup_stale_readback) +
            (s.hdr != s.startup_hdr) + (s.preset != s.startup_preset);
 }
@@ -2882,9 +3103,18 @@ void SaveProgressBox(SaveClock::time_point now) {
 
 void SaveToastBox(SaveClock::time_point now) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // 4-11: our dev tools under the Vulkan backend (native/native_dev_keys.h); before these, any of them read "Game saved"
     const char* text = toast_kind == 2 ? TR("Save loaded")
                        : toast_kind == 3 ? TR("Save deleted")
-                                         : TR("Game saved");
+                       : toast_kind == 4 ? TR("Screenshot saved")
+                       : toast_kind == 5 ? TR("Recording 5 seconds...")
+                       : toast_kind == 6 ? TR("Video saved")
+                       : toast_kind == 7 ? TR("Marker saved")
+                       : toast_kind == 8 ? TR("Light marker saved")
+                       : toast_kind == 9 ? TR("Debugger mode on (F6 marks, F5 freezes)")
+                       : toast_kind == 10 ? TR("Frozen (F5 resumes)")
+                       : toast_kind == 11 ? TR("Resumed")
+                                          : TR("Game saved");
     const float in = std::chrono::duration<float>(now - toast_since).count();
     const float out = std::chrono::duration<float>(toast_until - now).count();
     const float alpha = std::clamp(std::min(in / 0.15f, out / 0.4f), 0.0f, 1.0f);
@@ -3205,8 +3435,45 @@ std::string GamePhotoButtons(bool xbox) {
 
 /// tlg: while the game's pause menu is open: the shortcuts with the player's own buttons, as a
 /// two-column list (buttons | action) like the photo mode help.
-// The PC Settings row's text, at its place in the game's Options list (the game's menus are drawn
-// 1920x1080, scaled to the picture height and centred).
+// Where the game's 2D interface lands in the window (issue 346). The game places its menu rows in
+// 1920x1080 layout units spread over its whole interface canvas (measured on this box with both
+// renderers, issue 346: the Options rows' text starts at layout x 147.5, 7.7% of the width, on 16:9 and
+// 16:10; the 21:9 number the label used before, 199, is the same share of a 2592-wide canvas), and its
+// height is a share of the canvas height the same way. The canvas covers:
+// - the picture, not the window (letterbox bars when the window has another shape than the render
+//   resolution, public issue 151; both presenters report it with SetPicture): with both renderers on
+//   16:9 and wider screens, and with the new engine on taller ones (the game's own taller canvas,
+//   TLG_UI_CANVAS; with TLG_VKB_UI_CANVAS=0 the 1920x1080 interface stretched over the picture);
+// - with the normal renderer on screens taller than 16:9 (16:10, the Steam Deck): the largest 16:9
+//   area in the middle of the picture, where its rasterizer boxes the interface (vk_rasterizer.cpp,
+//   with the same test for "taller").
+struct InterfaceArea {
+    float x, y, w, h;
+};
+bool NewEngine() {
+    static const bool on = [] {
+        const char* vkb = std::getenv("TLG_VKB");
+        return vkb && vkb[0] == '1';
+    }();
+    return on;
+}
+InterfaceArea GameInterfaceArea() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const bool picture = picture_w > 0.0f && picture_h > 0.0f;
+    InterfaceArea area{viewport->Pos.x + (picture ? picture_x : 0.0f), viewport->Pos.y + (picture ? picture_y : 0.0f),
+                       picture ? picture_w : viewport->Size.x, picture ? picture_h : viewport->Size.y};
+    if (!NewEngine() && area.w * 9.0f < area.h * 16.0f - 16.0f) {
+        const float box_h = area.w * 9.0f / 16.0f;
+        area.y += (area.h - box_h) * 0.5f;
+        area.h = box_h;
+    }
+    return area;
+}
+
+// The PC Settings row's text, at the game's own place of the row in its Options list (tlg_door_label,
+// layout units), mapped like the rest of the game's interface (GameInterfaceArea). The letters keep
+// their shape: their size follows the canvas's smaller scale, as the game's own letters do.
+// TLG_DOOR_LABEL=fixed: the place before issue 346 (fixed numbers, picture height scale).
 bool DoorLabelOn() {
     float x, y;
     int title;
@@ -3218,20 +3485,26 @@ void DoorLabel() {
     if (menu_open || !tlg_door_label(&x, &y, &title)) {
         return;
     }
-    // The game's menus are scaled to the picture height and stay at the left edge on wide screens
-    // (seen at 3840x1600, user 2026-12-06), so no centring. The picture, not the window: with
-    // letterbox bars (a window of another shape than the render resolution, issue #151) the
-    // menus sit inside the picture.
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const bool picture = picture_w > 0.0f && picture_h > 0.0f;
-    const float top = viewport->Pos.y + (picture ? picture_y : 0.0f);
-    const float left = viewport->Pos.x + (picture ? picture_x : 0.0f);
-    const float k = (picture ? picture_h : viewport->Size.y) / 1080.0f;
+    static const bool fixed = [] {
+        const char* mode = std::getenv("TLG_DOOR_LABEL");
+        return mode && std::strcmp(mode, "fixed") == 0;
+    }();
+    InterfaceArea area = GameInterfaceArea();
+    if (fixed) {
+        // Before issue 346: the menus taken as scaled to the picture height from its left edge; the
+        // new engine did not report the picture (the whole window).
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        const bool picture = picture_w > 0.0f && picture_h > 0.0f && !NewEngine();
+        area = {viewport->Pos.x + (picture ? picture_x : 0.0f), viewport->Pos.y + (picture ? picture_y : 0.0f), 0.0f,
+                picture ? picture_h : viewport->Size.y};
+        area.w = area.h * 1920.0f / 1080.0f;
+    }
+    const float k = std::min(area.w / 1920.0f, area.h / 1080.0f);
     const float size = 30.0f * k;
     const char* text = TR("PC Settings");
     ImDrawList* draw = ImGui::GetForegroundDrawList();
-    const ImVec2 at(left + x * k, top + y * k - size * 0.5f);
-    // Like the game's rows: bold white letters with a dark rim and one soft drop shadow.
+    const ImVec2 at(area.x + x * area.w / 1920.0f, area.y + y * area.h / 1080.0f - size * 0.5f);
+    // Like the game's rows: white letters (regular weight, owner 12-26) with a dark rim and one soft drop shadow.
     ImFont* font = door_font ? door_font : ImGui::GetFont();
     draw->AddText(font, size, ImVec2(at.x + 1.5f * k, at.y + 2.0f * k), IM_COL32(0, 0, 0, 140), text);
     // The rim: the text drawn dark in two rings of 16 steps around the letters (the game's rim is thick).
@@ -3313,10 +3586,53 @@ void BackgroundLoading() {
 
 } // namespace
 
+static bool InitImGui(const Device& device, vk::Format format, u32 image_count);
+
 void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) {
+    const Device device{.api_version = instance.ApiVersion(),
+                        .instance = instance.GetInstance(),
+                        .physical_device = instance.GetPhysicalDevice(),
+                        .device = instance.GetDevice(),
+                        .queue_family = instance.GetGraphicsQueueFamilyIndex(),
+                        .queue = instance.GetGraphicsQueue()};
+    if (InitImGui(device, format, image_count)) {
+        overlay_instance = &instance;
+    }
+}
+
+void Init(const Device& device, vk::Format format, u32 image_count) { // VKB
+    InitImGui(device, format, image_count);
+}
+
+void SetColorFormat(vk::Format format) { // VKB: the presenter's swapchain changed its format (HDR on or off)
+    std::scoped_lock lock{imgui_mutex};
+    if (!initialized || overlay_color_format == static_cast<VkFormat>(format)) {
+        return;
+    }
+    overlay_color_format = static_cast<VkFormat>(format);
+    ImGui_ImplVulkan_PipelineInfo info{};
+    info.PipelineRenderingCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR,
+        .colorAttachmentCount = 1,
+        .pColorAttachmentFormats = &overlay_color_format,
+    };
+    ImGui_ImplVulkan_CreateMainPipeline(&info);
+    std::printf("Overlay: drawn for the %s screen format\n", vk::to_string(format).c_str());
+}
+
+void SetQueueMutex(std::mutex* mutex) { // VKB
+    queue_mutex.store(mutex, std::memory_order_release);
+}
+
+void SetStatsDevice(TlgPerfStats::Device device) { // VKB
+    std::scoped_lock lock{stats_device_mutex};
+    stats_device = std::move(device);
+}
+
+static bool InitImGui(const Device& device, vk::Format format, u32 image_count) {
     std::scoped_lock lock{imgui_mutex};
     if (initialized) {
-        return;
+        return false;
     }
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -3353,47 +3669,48 @@ void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) 
             if (io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config)) {
                 std::fprintf(stderr, "[tlg] language pack font: %s (face %d)\n", extra.path.c_str(), extra.face);
                 merged = true;
-                // The bold font of the PC Settings row, with the same language pack font merged in.
-                ImFontConfig bold_config;
-                bold_config.FontDataOwnedByAtlas = false;
-                door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                           int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                           &bold_config);
+                // The PC Settings row font, with the same language pack font merged in.
+                ImFontConfig font_config;
+                font_config.FontDataOwnedByAtlas = false;
+                door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
+                                                           int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
+                                                           &font_config);
                 if (door_font) {
                     io.Fonts->AddFontFromFileTTF(extra.path.c_str(), 18.0f, &merge_config);
                 }
                 break;
             }
         }
+        cjk_font_merged = merged;
         if (!merged && TlgLang::NeedsExtraFont()) {
             std::fprintf(stderr, "[tlg] language pack font: none found, set TLG_LANG_FONT=<font file>\n");
         }
         if (!door_font) {
-            ImFontConfig bold_config;
-            bold_config.FontDataOwnedByAtlas = false;
-            door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_bold_ttf),
-                                                       int(tlg_font_bold_ttf_end - tlg_font_bold_ttf), 18.0f,
-                                                       &bold_config);
+            ImFontConfig font_config;
+            font_config.FontDataOwnedByAtlas = false;
+            door_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(tlg_font_ttf),
+                                                       int(tlg_font_ttf_end - tlg_font_ttf), 18.0f,
+                                                       &font_config);
         }
     }
 
-    const vk::Instance vk_instance = instance.GetInstance();
+    const vk::Instance vk_instance = device.instance;
     ImGui_ImplVulkan_LoadFunctions(
-        instance.ApiVersion(),
+        device.api_version,
         [](const char* name, void* user) {
             return VULKAN_HPP_DEFAULT_DISPATCHER.vkGetInstanceProcAddr(
                 *static_cast<const vk::Instance*>(user), name);
         },
         const_cast<vk::Instance*>(&vk_instance));
 
-    const VkFormat color_format = static_cast<VkFormat>(format);
+    overlay_color_format = static_cast<VkFormat>(format);
     ImGui_ImplVulkan_InitInfo info{};
-    info.ApiVersion = instance.ApiVersion();
+    info.ApiVersion = device.api_version;
     info.Instance = vk_instance;
-    info.PhysicalDevice = instance.GetPhysicalDevice();
-    info.Device = instance.GetDevice();
-    info.QueueFamily = instance.GetGraphicsQueueFamilyIndex();
-    info.Queue = instance.GetGraphicsQueue();
+    info.PhysicalDevice = device.physical_device;
+    info.Device = device.device;
+    info.QueueFamily = device.queue_family;
+    info.Queue = device.queue;
     // Font atlas plus the save list pictures (up to 33, and a closed list's until freed).
     info.DescriptorPoolSize = 128;
     info.MinImageCount = std::max(image_count, 2u);
@@ -3402,16 +3719,16 @@ void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) 
     info.PipelineInfoMain.PipelineRenderingCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR,
         .colorAttachmentCount = 1,
-        .pColorAttachmentFormats = &color_format,
+        .pColorAttachmentFormats = &overlay_color_format,
     };
     if (!ImGui_ImplVulkan_Init(&info)) {
         std::printf("Overlay: ImGui Vulkan backend init failed\n");
         ImGui::DestroyContext();
-        return;
+        return false;
     }
-    overlay_instance = &instance;
     initialized = true;
     std::printf("Overlay: menu ready (Insert or R3+L2)\n");
+    return true;
 }
 
 void UpdateTextInput(SDL_Window* window) {
@@ -4058,6 +4375,13 @@ void SaveProgress(int kind, int active, int percent, const char* text) {
 void SaveToast(int kind) {
     std::scoped_lock lock{imgui_mutex};
     const auto now = SaveClock::now();
+    if (kind >= 4) {
+        // VKB: our dev tools (native/native_dev_keys: F12 / Shift+F12 capture, F6 / F7 markers, F5 / Shift+F5 frame walk): their own toast at once
+        toast_kind = kind;
+        toast_since = now;
+        toast_until = now + std::chrono::milliseconds(kind == 5 ? 5000 : kind == 10 ? 8000 : 2600);
+        return;
+    }
     // A dialog's "saved" and the save's own unmount come together: one toast.
     if (now < toast_until + std::chrono::seconds(3)) {
         toast_until = std::max(toast_until, now + std::chrono::milliseconds(2600));
@@ -4075,6 +4399,19 @@ void SetTextEntry(bool active, const std::string& prompt, const std::string& tex
     text_entry_text = text;
 }
 
+void SetPresentingGenerated(bool generated) {
+    presenting_generated.store(generated, std::memory_order_relaxed);
+}
+
+void SetFrameGenerationName(const char* name) {
+    fg_name.store(name != nullptr ? name : "", std::memory_order_relaxed);
+}
+
+void NoteBackendAa(const char* name) {
+    backend_aa_at.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+    backend_aa_name.store(name, std::memory_order_release);
+}
+
 void SetPicture(s32 x, s32 y, u32 width, u32 height) {
     picture_x = float(x);
     picture_y = float(y);
@@ -4085,10 +4422,21 @@ void SetPicture(s32 x, s32 y, u32 width, u32 height) {
 void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     // Present interval for the FPS readout (measured also while nothing is drawn).
     const auto now = std::chrono::steady_clock::now();
-    const float ms = std::chrono::duration<float, std::milli>(now - last_present).count();
-    last_present = now;
+    const bool generated = presenting_generated.load(std::memory_order_relaxed);
+    const float ms = std::chrono::duration<float, std::milli>(now - last_shown).count(); // any image on screen (ImGui's time step)
+    last_shown = now;
     if (ms > 0.0f && ms < 1000.0f) {
-        frame_ms_avg = frame_ms_avg == 0.0f ? ms : frame_ms_avg * 0.95f + ms * 0.05f;
+        shown_ms_avg = shown_ms_avg == 0.0f ? ms : shown_ms_avg * 0.95f + ms * 0.05f;
+    }
+    if (generated) {
+        last_generated = now;
+    } else { // the FPS counter, frame time and 1% low: real frames only
+        const float real_ms = std::chrono::duration<float, std::milli>(now - last_present).count();
+        last_present = now;
+        if (real_ms > 0.0f && real_ms < 1000.0f) {
+            frame_ms_avg = frame_ms_avg == 0.0f ? real_ms : frame_ms_avg * 0.95f + real_ms * 0.05f;
+            NoteFrameTime(now, real_ms);
+        }
     }
     ConfirmRestart();
     QuitHoldTick();
@@ -4218,8 +4566,10 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
         .pColorAttachments = &attachment,
     });
     {
-        // Font atlas uploads submit to the graphics queue themselves.
-        std::scoped_lock submit_lock{Vulkan::Scheduler::submit_mutex};
+        // Font atlas uploads submit to the graphics queue themselves (and wait for it): under the lock of whoever else submits to it.
+        // VKB: with the engine-to-Vulkan backend that is its lock, not their renderer's: under the wrong one these uploads raced the backend's
+        // submissions (the queue must not be used by two threads at once; device losses at 120 fps / 4K, merge notes 2026-11-16).
+        std::scoped_lock submit_lock{*queue_mutex.load(std::memory_order_acquire)};
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmdbuf);
     }
     cmdbuf.endRendering();

@@ -149,7 +149,6 @@
     "launcher.resolution": "Роздільність",
     "launcher.resolution_hint": "Рендериться в рідній роздільності; ширше за 16:9 показує більше сцени й зсуває HUD до країв",
     "launcher.fps_30": "30 FPS (як на PS4)",
-    "launcher.deck_preset": "Steam Deck (експериментально)",
     "launcher.fps_60": "60 FPS",
     "launcher.fps_unlocked": "Без обмеження",
     "launcher.fps_hint": "Патч 60/без обмеження для eboot 1.03 у пам'яті. Без обмеження знижує базову частоту кадрів приблизно на 10 FPS порівняно з 60 у тому самому місці; вибирайте 60, якщо ваш ПК не працює значно вище 60",
@@ -577,7 +576,20 @@
     "launcher.disc_check_done": "Перевірку збережено як {file} у теці журналів. Надішліть цей файл або скопійований текст розробникам.",
     "launcher.disc_check_copy": "Копіювати",
     "launcher.disc_check_copied": "Скопійовано: вставте це у свій запит на GitHub або повідомлення.",
-    "launcher.disc_check_open": "Відкрити файл"
+    "launcher.disc_check_open": "Відкрити файл",
+    "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
+    "launcher.shadow_stagger": "Таймінг тіней: далекі тіні рідше",
+    "launcher.shadow_stagger_hint": "Лише Arico Engine. Рідше перемальовує далекі карти тіней: найближчу щокадру, наступну кожен 2-й кадр, далекі кожен 3-й. Трохи більше FPS на Steam Deck; далекі тіні можуть відставати від рухомих об'єктів на кадр. Вимкнено — як в оригіналі.",
+    "launcher.flags_deck": "Steam Deck",
+    "launcher.deck_job_sleep": "Робочі потоки сплять під час очікування",
+    "launcher.deck_job_sleep_hint": "Робочі потоки гри сплять, а не крутяться вхолосту, поки чекають одне на одного. На Steam Deck процесор і графіка ділять один бюджет живлення, тож графіці дістається більше: там у середньому приблизно на 14% більше FPS, найбільше в боях. На настільному ПК це коштує FPS. Пункти Steam Deck у графічних пресетах вмикають це разом із «Порядком прикріплення Тріко».",
+    "launcher.deck_sr2_edge": "Порядок прикріплення Тріко",
+    "launcher.deck_sr2_edge_hint": "Автор — @thearturord, дякуємо! Змушує крок прикріплення Тріко чекати, доки гра не скине свою таблицю предметів, щоб сплячі робочі потоки не могли змінити порядок. Використовуйте разом із «Робочі потоки сплять під час очікування».",
+    "launcher.renderer_default": "Класичний рушій (режим підтримки)",
+    "launcher.renderer_vulkan": "Arico Engine (новий)",
+    "launcher.arico_notice_title": "Arico Engine",
+    "launcher.arico_notice": "Тепер гра запускається з Arico Engine — новим рендерером. Інші налаштування лишаються такими, як були.\n\nЯкщо щось виглядає неправильно або працює погано, ви будь-коли можете повернутися: сторінка {video}, {renderer}: {default}. Повідомте про проблему разом із логом, щоб її можна було виправити.",
+    "launcher.renderer_hint": "Класичний рушій (режим підтримки): рендерер з усіма графічними параметрами, який відтворює графічну роботу PS4 на вашій відеокарті. Він ще отримує виправлення, але не нові функції.\n\nArico Engine (типово): новий рушій, який малює прямо з власних викликів рендерингу гри своїм кодом Vulkan, тож графічна робота PS4 ніколи не створюється й не відтворюється, що економить роботу процесора. Має DLAA, FSR 3.1, FSR 4, TAA і XeSS, генерацію кадрів, затінення оточення й таймінг тіней. Поки що ні: HDR, різкість, пакети текстур, роздільність тіней, зсув LOD, анізотропна фільтрація й перемикачі пам'яті (сірі). Щоб перемкнути, перезапустіть гру. Пункти Steam Deck у списку пресетів вибирають його.\n\nArico Engine — робота @thearturord. У нього вкладено величезну кількість праці, і результати чудові."
   },
   "items": {
     "menu:sharpen": {
@@ -734,9 +746,9 @@
     },
     "menu:slow_motion": {
       "name": "Виправлення зависання сповільнення (60 FPS / без обмеження)",
-      "what": "Виправляє відому помилку гри при 60 FPS і без обмеження: два моменти сповільнення стають ривковими й можуть заморозити гру (хлопчик не встигає вхопитися, і нічого не відбувається). Це та сама помилка, через яку тут зависали патчі 60 FPS для PS4. Моменти: стрибок на хвіст Trico (s06_FallingBridge, місія FB_e02_Demo_003, кат-сцена fb_110; issues #39, #40) і міст, що обвалюється (s10_Pit, місія s10_06_Destroyed_Bridge_Gate_001, кат-сцена pi_160_p04_A). Радимо: знижувати до 30 FPS лише на час сповільнення, потім назад. Або пропускати сповільнення. При 30 FPS нічого не змінюється.",
+      "what": "Два моменти гри йдуть у сповільненні: стрибок на хвіст Тріко (s06_FallingBridge) і міст, що руйнується (s10_Pit). Вони йдуть із вашою частотою кадрів, без падіння до 30 FPS. Або пропустіть сповільнення.",
       "choices": {
-        "0": "30 FPS під час сповільнення (радимо)",
+        "0": "Залишити сповільнення (радимо)",
         "1": "Пропускати сповільнення"
       }
     },
@@ -1132,10 +1144,10 @@
     "64 MB (not recommended)": "64 МБ (не рекомендовано)",
     "GPU readback batch": "Пакет зворотного читання GPU",
     "When the game reads GPU-written memory, also copy back the other GPU-written data around it. Off is fastest (2-5 FPS more in tests); 64 MB is not recommended.": "Коли гра читає пам'ять, записану GPU, також копіювати назад інші записані GPU дані навколо неї. Вимк. — найшвидше (у тестах на 2-5 FPS більше); 64 МБ не рекомендовано.",
-    "30 FPS during slow motion (advised)": "30 FPS під час сповільнення (радимо)",
+    "Keep the slow motion (advised)": "Залишити сповільнення (радимо)",
     "Skip the slow motion": "Пропускати сповільнення",
     "Slow-motion freeze fix (60 FPS / unlocked)": "Виправлення зависання сповільнення (60 FPS / без обмеження)",
-    "Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and can freeze the game. The same bug made the PS4 60 FPS patches freeze here. The moments: the jump to Trico's tail (s06_FallingBridge, cutscene fb_110) and the collapsing bridge (s10_Pit). Issues #39 and #40. At 30 FPS nothing changes. Applies when the scene starts.": "Виправляє відому помилку гри при 60 FPS і без обмеження: два моменти сповільнення стають ривковими й можуть заморозити гру. Через ту саму помилку тут зависали патчі 60 FPS для PS4. Моменти: стрибок на хвіст Trico (s06_FallingBridge, кат-сцена fb_110) і міст, що обвалюється (s10_Pit). Issues #39 і #40. При 30 FPS нічого не змінюється. Діє з початку сцени.",
+    "Two moments play in slow motion: the jump to Trico's tail (s06_FallingBridge) and the collapsing bridge (s10_Pit). Applies when the scene starts.": "Два моменти йдуть у сповільненні: стрибок на хвіст Тріко (s06_FallingBridge) і міст, що руйнується (s10_Pit). Діє з початку сцени.",
     "Texture cleanup after loads": "Очищення текстур після завантажень",
     "After each stage or checkpoint load, frees the textures of earlier stages that the new one does not use. Without it they stay in video memory until it runs short. In one test it kept 69 FPS where the game had dropped to 57 after 28 loads, but in a longer test the game still got slower over many loads (issue #20), so it is off by default for now. Off is the emulator's original behaviour.": "Після кожного завантаження етапу або контрольної точки звільняє текстури попередніх етапів, які новий не використовує. Без цього вони залишаються у відеопам'яті, доки її не забракне. В одному тесті це тримало 69 FPS там, де гра впала до 57 після 28 завантажень, але в довшому тесті гра все одно сповільнювалася після багатьох завантажень (issue #20), тож поки що типово вимкнено. Вимк. — оригінальна поведінка емулятора.",
     "Keep GPU-only textures": "Зберігати текстури лише на GPU",
@@ -1362,7 +1374,7 @@
     "Lite shadows": "Легкі тіні",
     "On (lighter)": "Увімк. (легше)",
     "Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. Off is as shipped.": "Прибирає найближчий із чотирьох шарів тіней гри, як сама гра робить у деяких місцях. На кілька % більше FPS на старих процесорах і Steam Deck; тіні біля камери стають трохи м'якшими. Вимк. — як у релізі.",
-    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Перемикає всі налаштування цієї вкладки та пакет текстур одразу, наживо. Stock — гра як у релізі; Рекомендовано — типові значення; Слабкий ПК — це Stock із тінями на 50% відстані та легкими тінями, для старих чи слабких ПК. Ваші пресети — файли в теці presets, їх також видно в лаунчері.",
+    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Перемикає всі налаштування цієї вкладки та пакет текстур одразу, наживо. Stock — гра як у релізі; Рекомендовано — типові значення; Слабкий ПК — це Stock із тінями на 50% відстані, легкими тінями та картами тіней 1024 (новий рушій), для старих чи слабких ПК. Ваші пресети — файли в теці presets, їх також видно в лаунчері.",
     "Set: press and hold two or more buttons together, then let go. The keyboard quit key needs Ctrl or Alt with a letter or number, or an F key. Insert opens this menu.": "Призначити: утримуйте разом дві або більше кнопок, потім відпустіть. Клавіша виходу на клавіатурі потребує Ctrl або Alt з літерою чи цифрою, або клавішу F. Insert відкриває це меню.",
     "Quit game (keyboard)": "Вийти з гри (клавіатура)",
     "Press the key, for example Ctrl+X...": "Натисніть клавішу, наприклад Ctrl+X...",
@@ -1450,7 +1462,17 @@
     "%s does not run on this graphics card. Anti-aliasing is now set to FSR 3.1.": "%s не працює на цій відеокарті. Згладжування тепер встановлено на FSR 3.1.",
     "%s could not start. Updating the graphics driver may help. Anti-aliasing is now set to FSR 3.1.": "Не вдалося запустити %s. Оновлення графічного драйвера може допомогти. Згладжування тепер встановлено на FSR 3.1.",
     "%s stopped working. FSR 3.1 is used until the game is restarted.": "%s перестав працювати. До перезапуску гри використовується FSR 3.1.",
+    "Greyed with the Arico Engine because it has nothing for them to do. GPU readback batch: the graphics card uses the game's memory in place, so the normal renderer's copying back is not needed; the game's own read-backs wait for the card through the backend's own calls. Texture cleanup after loads, Keep GPU-only textures, Debug: texture cleanup follows the driver: it keeps no texture cache; every texture is freed together with the game's own texture, never earlier. Debug: give back freed buffer memory: it keeps no graphics card copy of the game's memory.": "Сірі з Arico Engine, бо йому немає що з ними робити. Пакет зворотного читання GPU: відеокарта використовує пам'ять гри напряму, тож зворотне копіювання звичайного рендерера не потрібне; власні зворотні читання гри чекають на карту через власні виклики бекенда. Очищення текстур після завантажень, Зберігати текстури лише на GPU, Налагодження: очищення текстур за драйвером: кеш текстур не ведеться; кожна текстура звільняється разом із текстурою гри, ніколи раніше. Налагодження: повертати звільнену пам'ять буферів: копія пам'яті гри на відеокарті не зберігається.",
+    "Shadow timing": "Таймінг тіней",
+    "Staggered (faster)": "Почергово (швидше)",
+    "Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped.": "Лише Arico Engine. Рідше перемальовує далекі карти тіней: найближчу щокадру, наступну кожен 2-й кадр, далекі кожен 3-й. Трохи більше FPS на Steam Deck; далекі тіні можуть відставати від рухомих об'єктів на кадр. Щокадру — як в оригіналі.",
+    "Greyed: not available with the Arico Engine yet.": "Сіре: поки що недоступно з Arico Engine.",
+    "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "З Arico Engine працює поверх згладжування (DLAA, FSR або TAA) чи апскейлера: використовує їхню глибину й рух.",
     "The game cannot start": "Гру неможливо запустити",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "У цій копії The Last Guardian немає оновлення 01.03.\n\nПорт створено для коду гри з оновлення 01.03. З будь-якою іншою версією налаштування частоти кадрів і виправлення порту не можуть працювати.\n\nВстановіть оновлення 01.03 поверх базової гри, у ту саму папку, і запустіть гру знову."
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "У цій копії The Last Guardian немає оновлення 01.03.\n\nПорт створено для коду гри з оновлення 01.03. З будь-якою іншою версією налаштування частоти кадрів і виправлення порту не можуть працювати.\n\nВстановіть оновлення 01.03 поверх базової гри, у ту саму папку, і запустіть гру знову.",
+    "Resolution (requires restart)": "Роздільність (потрібен перезапуск)",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Розмір зображення, яке малює гра. Задається під час запуску: для зміни потрібно «Застосувати й перезапустити» (або зміна діятиме з наступного запуску). Менше — швидше; на Steam Deck, підключеному до телевізора, 1280 x 720 (16:9) пасує телевізору й працює найкраще. 21:9 і 32:9 розширюють огляд; 32:9 — експериментальне.",
+    "Now:": "Зараз:",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION задано поза грою, і воно діятиме при наступному запуску:"
   }
 }

@@ -39,6 +39,32 @@ void runtime_mutex_report(void);
 uintptr_t runtime_memory_resolve(const char *name);
 void runtime_memory_report(void);
 int runtime_memory_is_mapped(uintptr_t address, uint64_t size);
+/* VKB: the frame timeline capture's guest waits and signals (F9 frame profiler, F8 stall profiler; from the old port). The GPU library sets
+ * them at start (tlggpu_init); unset, nothing is recorded. wait_end: kind/object/name of the outermost wait, caller = the guest call site.
+ * signal kind: 5 condition variable signal, 6 broadcast, 7 semaphore post. */
+typedef struct RuntimeTimelineHooks {
+    void (*wait_begin)(void);
+    void (*wait_end)(const char *kind, const void *object, const char *name, uintptr_t caller);
+    void (*signal)(int kind, const void *object);
+} RuntimeTimelineHooks;
+void runtime_set_timeline_hooks(const RuntimeTimelineHooks *hooks);
+extern RuntimeTimelineHooks runtime_timeline;
+/* VKB: the game image, for TLG_AUTO_START (the pad reads the title menu state) */
+void runtime_pad_set_image(uintptr_t image, uint64_t size);
+/* VKB: the backing view's window of a guest range (the engine-to-Vulkan backend's host import) */
+int runtime_memory_backing_window(uintptr_t address, uint64_t size, void **base, uint64_t *offset, uint64_t *section_bytes);
+/* VKB GPU pool (Linux, TLG_VKB_GPU_POOL): a provider returns a file (dma-buf) of `bytes` bytes of GPU memory that the runtime maps
+ * where its memfd holds the physical range [phys, phys + bytes) otherwise, or -1. Accepted (0) only before the pool exists. Not on Windows.
+ * whole=1: one part for the whole pool, made with the pool (the way before). whole=0: one part per direct allocation, made at the
+ * allocation's first mapping when that mapping gives the GPU access; memory the game maps for the CPU only stays in the memfd, where
+ * only the pages the game touches take memory. */
+typedef int (*RuntimePoolProvider)(uint64_t bytes, uint64_t phys);
+int runtime_memory_set_pool_provider(RuntimePoolProvider provider, int whole);
+/* 1 when the pool is GPU memory or may get GPU parts (execute is then dropped on guest mappings); *exec_dropped: guest requests for execute permission that were dropped */
+int runtime_memory_pool_is_gpu(uint64_t *exec_dropped);
+/* GPU parts mode: mappings that ask for GPU access to memory that is not GPU memory (first mapped for the CPU only, or flexible
+ * memory): the GPU cannot read it in place. *gpu_bytes: the GPU parts' bytes. */
+uint64_t runtime_memory_gpu_refused(uint64_t *gpu_bytes);
 /* Linux: RAM held by the game memory file (pages counted once) and its size (*file_bytes), in bytes; -1 when not known. */
 int64_t runtime_memory_pool_ram(uint64_t *file_bytes);
 const char *runtime_import_name(const char *name);
@@ -56,6 +82,8 @@ int32_t *runtime_errno(void);
 uintptr_t runtime_sema_resolve(const char *name);
 void runtime_sema_report(void);
 unsigned runtime_sema_waiters(uint32_t id);
+int32_t runtime_sema_signal(uint32_t id, int32_t count);
+void runtime_sema_test_hooks(void (**meters_fn)(uint64_t *, int), volatile uint64_t **spin);
 uintptr_t runtime_time_resolve(const char *name);
 void runtime_content_configure(const uint32_t values[5]);
 uintptr_t runtime_content_resolve(const char *name);
@@ -176,6 +204,10 @@ typedef struct RuntimeThreadInfo {
 } RuntimeThreadInfo;
 /* Guest threads and host wait slots; returns how many were written (at most max). */
 size_t runtime_thread_snapshot(RuntimeThreadInfo *out, size_t max);
+/* VKB: OS thread id and full guest name of every guest (or attached host) thread record, for the frame timeline's thread names (the OS name holds
+ * 15 characters, and a thread renamed by another thread or the main thread has none). Returns how many were written (at most max). */
+size_t runtime_thread_names(uint64_t *os_tids, char (*names)[32], size_t max);
+const char *runtime_thread_current_name(void);
 /* One line: "waiting on mutex 'name' 0x... for 1234 ms, held by 'Main'" ("running" without a
  * wait). threads/count resolve owners to names. */
 void runtime_freeze_describe_wait(char *out, size_t size, const RuntimeWait *wait, uint64_t now_ms,

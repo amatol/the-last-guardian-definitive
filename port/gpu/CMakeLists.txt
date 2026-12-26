@@ -10,6 +10,12 @@ if (NOT CMAKE_BUILD_TYPE)
 endif()
 # Frame pointers keep the loader's thread dumps (watchdog, SIGUSR2 sampling) walkable.
 add_compile_options(-fno-omit-frame-pointer)
+# Windows debugging (TLG_PDB, default on): CodeView next to the DWARF (our profilers and llvm-symbolizer read the DWARF), and lld writes
+# tlg-probe.pdb next to the executable, so WinDbg / the windbg-ttd MCP name our functions (without it a stack shows only tlg_probe+offset).
+option(TLG_PDB "Windows: CodeView debug info and tlg-probe.pdb for WinDbg" ON)
+if (WIN32 AND TLG_PDB)
+    add_compile_options(-gcodeview -gdwarf)
+endif()
 
 # tlg: link-time optimization (TLG_LTO, default on) and profile-guided optimization
 # (TLG_PGO: off, generate = instrumented build writing into TLG_PGO_DIR, use = build with that
@@ -18,6 +24,11 @@ add_compile_options(-fno-omit-frame-pointer)
 option(TLG_LTO "Link-time optimization of tlggpu" ON)
 set(TLG_PGO "off" CACHE STRING "Profile-guided optimization: off, generate, use")
 set(TLG_PGO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../pgo" CACHE PATH "Profile directory")
+# Clang only: the merged profile to build with (build.sh picks it, see TLG_PGO_PROFILE there).
+set(TLG_PGO_FILE "" CACHE FILEPATH "Clang profile to use (default: TLG_PGO_DIR/tlggpu.profdata)")
+if (NOT TLG_PGO_FILE)
+    set(TLG_PGO_FILE "${TLG_PGO_DIR}/tlggpu.profdata")
+endif()
 if (TLG_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT tlg_ipo_ok OUTPUT tlg_ipo_error)
@@ -34,7 +45,7 @@ if (TLG_PGO STREQUAL "generate" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_link_options(-fprofile-generate=${TLG_PGO_DIR})
     add_compile_definitions(TLG_PGO_GENERATE TLG_PGO_CLANG)
 elseif (TLG_PGO STREQUAL "use" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    add_compile_options(-fprofile-use=${TLG_PGO_DIR}/tlggpu.profdata -Wno-profile-instr-unprofiled
+    add_compile_options(-fprofile-use=${TLG_PGO_FILE} -Wno-profile-instr-unprofiled
                         -Wno-profile-instr-out-of-date -Wno-profile-instr-missing -Wno-backend-plugin)
 elseif (TLG_PGO STREQUAL "generate")
     # Atomic counters: the GPU, recording, preparation and copy threads run the same code.
@@ -162,7 +173,35 @@ foreach(BPP IN ITEMS 8 16 32 64 96 128)
     add_host_shader(tiling.comp tiling_micro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=0)
     add_host_shader(tiling.comp tiling_macro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=1)
 endforeach()
-add_custom_target(host_shaders DEPENDS ${SHADER_HEADERS})
+# VKB: the engine-to-Vulkan backend's own host shaders (native/shadps4/video_core/host_shaders), included as
+# "native/shadps4/video_core/host_shaders/<name>.h" so they never meet theirs of the same name.
+set(VKB_SHADER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/native/shadps4/video_core/host_shaders)
+set(VKB_SHADER_DIR ${SHADER_INCLUDE}/native/shadps4/video_core/host_shaders)
+file(MAKE_DIRECTORY ${VKB_SHADER_DIR})
+function(add_vkb_host_shader FILENAME SHADER_NAME)
+    set(OUT ${VKB_SHADER_DIR}/${SHADER_NAME}.h)
+    string(TOUPPER ${SHADER_NAME} SYMBOL)
+    set(DEFINES "")
+    foreach(D IN LISTS ARGN)
+        list(APPEND DEFINES "-D${D}")
+    endforeach()
+    add_custom_command(OUTPUT ${OUT}
+        COMMAND ${GLSLANG_COMPILER} --target-env vulkan1.3 -o ${OUT} --vn ${SYMBOL} ${DEFINES} ${VKB_SHADER_SRC}/${FILENAME}
+        COMMAND ${CMAKE_COMMAND} "-DHEADER_FILE=${OUT}" -P ${VKB_SHADER_SRC}/AddShaderHeaderInclude.cmake
+        DEPENDS ${VKB_SHADER_SRC}/${FILENAME} VERBATIM)
+    set(VKB_SHADER_HEADERS ${VKB_SHADER_HEADERS} ${OUT} PARENT_SCOPE)
+endfunction()
+add_vkb_host_shader(fill_pattern.comp fill_pattern_comp)
+add_vkb_host_shader(vkb_aa_motion.comp vkb_aa_motion_comp)
+add_vkb_host_shader(vkb_rcas.comp vkb_rcas_comp)
+add_vkb_host_shader(vkb_spin.comp vkb_spin_comp)
+add_vkb_host_shader(fs_tri.vert fs_tri_vert)
+add_vkb_host_shader(post_process.frag post_process_frag)
+foreach(BPP IN ITEMS 8 16 32 64 96 128)
+    add_vkb_host_shader(vkb_tiling.comp vkb_tiling_micro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=0)
+    add_vkb_host_shader(vkb_tiling.comp vkb_tiling_macro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=1)
+endforeach()
+add_custom_target(host_shaders DEPENDS ${SHADER_HEADERS} ${VKB_SHADER_HEADERS})
 
 file(GLOB_RECURSE VIDEO_CORE CONFIGURE_DEPENDS shadps4/video_core/*.cpp)
 file(GLOB_RECURSE RECOMPILER CONFIGURE_DEPENDS shadps4/shader_recompiler/*.cpp)
@@ -194,6 +233,9 @@ set(COMMON
 file(GLOB AVPLAYER CONFIGURE_DEPENDS shadps4/core/libraries/avplayer/*.cpp)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale libswresample)
 file(GLOB SHIM_SOURCES CONFIGURE_DEPENDS shim/*.cpp shim/*/*.cpp)
+# VKB: the engine-to-Vulkan backend (TLG_VKB=1) and the native layer it stands on, in native/ (included as "native/<name>.h").
+file(GLOB_RECURSE NATIVE_CORE CONFIGURE_DEPENDS native/*.cpp)
+find_package(absl REQUIRED) # VKB: native code uses absl::flat_hash_map
 # Windows: a DLL cannot leave the runtime_* symbols for tlg-probe.exe to resolve, so the
 # library is static there and linked into the executable.
 if (WIN32)
@@ -201,7 +243,7 @@ if (WIN32)
 else()
     set(TLGGPU_KIND SHARED)
 endif()
-add_library(tlggpu ${TLGGPU_KIND} ${VIDEO_CORE} ${RECOMPILER} ${COMMON} ${SHIM_SOURCES}
+add_library(tlggpu ${TLGGPU_KIND} ${VIDEO_CORE} ${RECOMPILER} ${COMMON} ${SHIM_SOURCES} ${NATIVE_CORE}
     shadps4/core/libraries/gnmdriver/gnmdriver.cpp
     shadps4/core/libraries/videoout/driver.cpp shadps4/core/libraries/videoout/video_out.cpp
     shadps4/core/libraries/kernel/equeue.cpp ${AVPLAYER}
@@ -218,10 +260,17 @@ target_sources(tlggpu PRIVATE third_party/imgui/imgui.cpp third_party/imgui/imgu
     third_party/imgui/backends/imgui_impl_vulkan.cpp)
 target_include_directories(tlggpu PRIVATE third_party/imgui third_party/imgui/backends)
 target_compile_definitions(tlggpu PRIVATE IMGUI_IMPL_VULKAN_NO_PROTOTYPES
-    TLG_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf"
-    TLG_FONT_BOLD_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans-Bold.ttf")
+    TLG_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf")
 set_source_files_properties(shim/tlg_overlay.cpp PROPERTIES
-    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf;${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans-Bold.ttf")
+    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf")
+target_include_directories(tlggpu PRIVATE shim shadps4 ${CMAKE_CURRENT_SOURCE_DIR} ${SHADER_INCLUDE} third_party/gcn/include third_party/half/include)
+target_include_directories(tlggpu PRIVATE third_party/cpp-httplib) # VKB: the debug server
+target_compile_definitions(tlggpu PRIVATE TLG_PORT=1) # VKB: native code shared with the shadPS4 tree switches on this
+# VKB: the backend's per game files, built in (native/native_builtin_data.cpp; a file in the user's custom_configs overrides them)
+target_compile_definitions(tlggpu PRIVATE TLG_VKB_HOOKS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/native/data/CUSA03627.hooks.json"
+    TLG_VKB_LUA_PATCHES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/native/data/CUSA03627.lua_patches.json")
+set_source_files_properties(native/native_builtin_data.cpp PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/native/data/CUSA03627.hooks.json;${CMAKE_CURRENT_SOURCE_DIR}/native/data/CUSA03627.lua_patches.json")
 # The Xbox pad of the button hints and the Controls screens (scripts/make_xbox_pad.py,
 # scripts/make_kbm_controls.py), embedded like the font.
 target_compile_definitions(tlggpu PRIVATE TLG_PAD_XBOX_PATH="${CMAKE_CURRENT_SOURCE_DIR}/assets/pad_xbox.dds"
@@ -229,12 +278,11 @@ target_compile_definitions(tlggpu PRIVATE TLG_PAD_XBOX_PATH="${CMAKE_CURRENT_SOU
     TLG_PAD_KBM_CONTROLS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/assets/pad_kbm_controls.dds")
 set_source_files_properties(shadps4/video_core/renderer_vulkan/vk_texture_pack.cpp PROPERTIES
     OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/pad_xbox.dds;${CMAKE_CURRENT_SOURCE_DIR}/assets/pad_xbox_controls.dds;${CMAKE_CURRENT_SOURCE_DIR}/assets/pad_kbm_controls.dds")
-target_include_directories(tlggpu PRIVATE shim shadps4 ${SHADER_INCLUDE} third_party/gcn/include third_party/half/include)
 # NDEBUG in every build type, debug builds too (as the shadPS4 base did): it removes plain assert()
 # and the per-draw LOG_TRACE lines of the vendored renderer. Tests that include renderer headers
 # define NDEBUG first so they see the same code, then #undef it for their own asserts.
 target_compile_definitions(tlggpu PRIVATE BOOST_ASIO_STANDALONE NDEBUG)
-target_compile_options(tlggpu PRIVATE -Wno-deprecated-declarations -Wno-missing-field-initializers)
+target_compile_options(tlggpu PRIVATE -Wno-deprecated-declarations -Wno-missing-field-initializers -fms-extensions)
 # Our own code (shim/) gets the full warning set; the vendored shadPS4 and third-party code does not.
 # Source options come after the target's, so the two exceptions above are repeated. The vendored
 # headers are system headers for these files (their warnings are upstream's, not ours); the
@@ -252,7 +300,7 @@ endif()
 target_link_libraries(tlggpu PRIVATE ffx-vulkan::portable ffx-vulkan::fsr4-v07-vulkan
     ffx-vulkan::fsr3-vk-framegeneration-3.1.6)
 target_link_libraries(tlggpu PUBLIC Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum
-    tsl::robin_map GPUOpen::VulkanMemoryAllocator PkgConfig::XXHASH PkgConfig::SDL3 PkgConfig::ZSTD PkgConfig::FFMPEG miniz::miniz Zydis::Zydis sirit)
+    tsl::robin_map GPUOpen::VulkanMemoryAllocator PkgConfig::XXHASH PkgConfig::SDL3 PkgConfig::ZSTD PkgConfig::FFMPEG miniz::miniz Zydis::Zydis sirit absl::flat_hash_map absl::hash)
 # xbyak is header-only: the distribution's copy when there is one (Fedora xbyak-devel), else the
 # submodule (MSYS2 and Ubuntu do not package it).
 find_path(XBYAK_SYSTEM_INCLUDE xbyak/xbyak.h)
@@ -288,6 +336,9 @@ if (WIN32)
     # The PS4 range (64 GiB - 1 TiB) must stay free: no high-entropy ASLR for heaps and stacks.
     # The guest main thread runs on the process stack: 16 MiB, committed (no stack probes).
     target_link_options(tlg-probe PRIVATE -Wl,--disable-high-entropy-va "SHELL:-Xlinker --stack -Xlinker 16777216,16777216")
+    if (TLG_PDB)
+        target_link_options(tlg-probe PRIVATE -Wl,--pdb=) # tlg-probe.pdb next to the executable
+    endif()
     # tlg: runtime unit tests (ninja -C out/gpu mp3-test videodec-test services-test).
     add_executable(mp3-test EXCLUDE_FROM_ALL ../tests/test_mp3.c ../src/runtime_mp3.c ../src/compat_win.c)
     add_executable(videodec-test EXCLUDE_FROM_ALL ../tests/test_videodec.c ../src/compat_win.c)
@@ -466,6 +517,10 @@ add_executable(upscaler-support-test EXCLUDE_FROM_ALL ../tests/test_upscaler_sup
     shim/tlg_settings.cpp)
 target_include_directories(upscaler-support-test PRIVATE shim)
 target_compile_options(upscaler-support-test PRIVATE -UNDEBUG)
+# tlg: the game's tlg.ini upscaler rule, for tests/test_backend_aa_env.py: ninja -C out/gpu tlg-ini-upscaler.
+add_executable(tlg-ini-upscaler EXCLUDE_FROM_ALL ../tests/tlg_ini_upscaler.cpp
+    shim/tlg_settings.cpp)
+target_include_directories(tlg-ini-upscaler PRIVATE shim)
 add_executable(perf-overlay-test EXCLUDE_FROM_ALL ../tests/test_perf_overlay.cpp
     shim/tlg_settings.cpp)
 target_include_directories(perf-overlay-test PRIVATE shim)

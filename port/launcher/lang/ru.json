@@ -162,7 +162,6 @@
     "launcher.resolution": "Разрешение",
     "launcher.resolution_hint": "Рендерится в родном разрешении; формат шире 16:9 показывает больше сцены и сдвигает интерфейс к краям",
     "launcher.fps_30": "30 FPS (как на PS4)",
-    "launcher.deck_preset": "Steam Deck (экспериментально)",
     "launcher.fps_60": "60 FPS",
     "launcher.fps_120": "120 FPS",
     "launcher.fps_unlocked": "Без ограничения",
@@ -578,7 +577,20 @@
     "preset.ps_p_unknown_item": "Пропущено, неизвестная настройка: {detail}",
     "preset.ps_p_unknown_setting": "Пропущено, неизвестный или привязанный к компьютеру параметр: {detail}",
     "preset.ps_p_bad_item": "Отклонено, недопустимое значение: {detail}",
-    "preset.ps_p_bad_setting": "Отклонено, недопустимое значение: {detail}"
+    "preset.ps_p_bad_setting": "Отклонено, недопустимое значение: {detail}",
+    "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
+    "launcher.shadow_stagger": "Тайминг теней: дальние тени реже",
+    "launcher.shadow_stagger_hint": "Только Arico Engine. Реже перерисовывает дальние карты теней: ближайшую каждый кадр, следующую каждый 2-й кадр, дальние каждый 3-й. Немного больше FPS на Steam Deck; дальние тени могут отставать от движущихся объектов на кадр. Выключено — как в оригинале.",
+    "launcher.flags_deck": "Steam Deck",
+    "launcher.deck_job_sleep": "Рабочие потоки спят при ожидании",
+    "launcher.deck_job_sleep_hint": "Рабочие потоки игры спят, а не крутятся впустую, пока ждут друг друга. На Steam Deck процессор и графика делят один бюджет питания, поэтому графике достаётся больше: там в среднем примерно на 14% больше FPS, больше всего в боях. На настольном ПК это стоит FPS. Пункты Steam Deck в графических пресетах включают это вместе с «Порядком прикрепления Трико».",
+    "launcher.deck_sr2_edge": "Порядок прикрепления Трико",
+    "launcher.deck_sr2_edge_hint": "Автор — @thearturord, спасибо! Заставляет шаг прикрепления Трико ждать, пока игра не сбросит свою таблицу предметов, чтобы спящие рабочие потоки не могли изменить порядок. Используйте вместе с «Рабочие потоки спят при ожидании».",
+    "launcher.renderer_default": "Классический движок (режим поддержки)",
+    "launcher.renderer_vulkan": "Arico Engine (новый)",
+    "launcher.arico_notice_title": "Arico Engine",
+    "launcher.arico_notice": "Теперь игра запускается с Arico Engine — новым рендерером. Остальные настройки остаются прежними.\n\nЕсли что-то выглядит неправильно или работает плохо, вы можете в любой момент вернуться: страница {video}, {renderer}: {default}. Сообщите о проблеме, приложив лог, чтобы её можно было исправить.",
+    "launcher.renderer_hint": "Классический движок (режим поддержки): рендерер со всеми графическими настройками, который воспроизводит графическую работу PS4 на вашей видеокарте. Он ещё получает исправления, но не новые функции.\n\nArico Engine (по умолчанию): новый движок, который рисует прямо из собственных вызовов рендеринга игры своим кодом Vulkan, поэтому графическая работа PS4 никогда не создаётся и не воспроизводится, что экономит работу процессора. В нём есть DLAA, FSR 3.1, FSR 4, TAA и XeSS, генерация кадров, затенение окружения и тайминг теней. Пока нет: HDR, резкость, пакеты текстур, разрешение теней, смещение LOD, анизотропная фильтрация и переключатели памяти (серые). Для переключения перезапустите игру. Пункты Steam Deck в списке пресетов выбирают его.\n\nArico Engine — работа @thearturord. В него вложено огромное количество труда, и результаты отличные."
   },
   "items": {
     "menu:sharpen": {
@@ -735,9 +747,9 @@
     },
     "menu:slow_motion": {
       "name": "Исправление зависания в замедлении (60 FPS / без ограничения)",
-      "what": "Исправляет известную ошибку игры при 60 FPS и без ограничения: два момента с замедлением становятся дёргаными и могут привести к зависанию игры (мальчик не успевает ухватиться, и ничего не происходит). Это та же ошибка, из-за которой здесь зависали патчи 60 FPS для PS4. Моменты: прыжок на хвост Трико (s06_FallingBridge, миссия FB_e02_Demo_003, ролик fb_110; issues #39, #40) и обрушение моста (s10_Pit, миссия s10_06_Destroyed_Bridge_Gate_001, ролик pi_160_p04_A). Рекомендуется: переходить на 30 FPS только на время замедления, затем обратно. Или пропускать замедление. При 30 FPS ничего не меняется.",
+      "what": "Два момента игры идут в замедлении: прыжок на хвост Трико (s06_FallingBridge) и обрушение моста (s10_Pit). Они идут с вашей частотой кадров, без падения до 30 FPS. Или пропускать замедление.",
       "choices": {
-        "0": "30 FPS во время замедления (рекомендуется)",
+        "0": "Сохранять замедление (рекомендуется)",
         "1": "Пропускать замедление"
       }
     },
@@ -1006,7 +1018,7 @@
     "Low-end PC": "Слабый ПК",
     "Graphics preset": "Графический пресет",
     "Custom": "Свой",
-    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Переключает все настройки на этой вкладке и пак текстур разом, на лету. «Стандарт» — игра в исходном виде; «Рекомендуемый» — по умолчанию; «Слабый ПК» — «Стандарт» с дальностью теней 50% и облегчёнными тенями, для старых или слабых ПК. Ваши собственные пресеты — это файлы в папке пресетов, они также есть в лаунчере.",
+    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Переключает все настройки на этой вкладке и пак текстур разом, на лету. «Стандарт» — игра в исходном виде; «Рекомендуемый» — по умолчанию; «Слабый ПК» — «Стандарт» с дальностью теней 50%, облегчёнными тенями и картами теней 1024 (новый движок), для старых или слабых ПК. Ваши собственные пресеты — это файлы в папке пресетов, они также есть в лаунчере.",
     "Save as preset": "Сохранить как пресет",
     "Save": "Сохранить",
     "Delete": "Удалить",
@@ -1135,10 +1147,10 @@
     "64 MB (not recommended)": "64 МБ (не рекомендуется)",
     "GPU readback batch": "Пакетное обратное чтение GPU",
     "When the game reads GPU-written memory, also copy back the other GPU-written data around it. Off is fastest (2-5 FPS more in tests); 64 MB is not recommended.": "Когда игра читает память, записанную GPU, также копировать обратно другие данные GPU вокруг неё. Выкл. — быстрее всего (в тестах на 2-5 FPS больше); 64 МБ не рекомендуется.",
-    "30 FPS during slow motion (advised)": "30 FPS во время замедления (рекомендуется)",
+    "Keep the slow motion (advised)": "Сохранять замедление (рекомендуется)",
     "Skip the slow motion": "Пропускать замедление",
     "Slow-motion freeze fix (60 FPS / unlocked)": "Исправление зависания в замедлении (60 FPS / без ограничения)",
-    "Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and can freeze the game. The same bug made the PS4 60 FPS patches freeze here. The moments: the jump to Trico's tail (s06_FallingBridge, cutscene fb_110) and the collapsing bridge (s10_Pit). Issues #39 and #40. At 30 FPS nothing changes. Applies when the scene starts.": "Исправляет известную ошибку игры при 60 FPS и без ограничения: два момента с замедлением становятся дёргаными и могут привести к зависанию игры. Из-за этой же ошибки здесь зависали патчи 60 FPS для PS4. Моменты: прыжок на хвост Трико (s06_FallingBridge, ролик fb_110) и обрушение моста (s10_Pit). Issues #39 и #40. При 30 FPS ничего не меняется. Применяется при начале сцены.",
+    "Two moments play in slow motion: the jump to Trico's tail (s06_FallingBridge) and the collapsing bridge (s10_Pit). Applies when the scene starts.": "Два момента идут в замедлении: прыжок на хвост Трико (s06_FallingBridge) и обрушение моста (s10_Pit). Применяется при начале сцены.",
     "Texture cleanup after loads": "Очистка текстур после загрузок",
     "After each stage or checkpoint load, frees the textures of earlier stages that the new one does not use. Without it they stay in video memory until it runs short. In one test it kept 69 FPS where the game had dropped to 57 after 28 loads, but in a longer test the game still got slower over many loads (issue #20), so it is off by default for now. Off is the emulator's original behaviour.": "После каждой загрузки этапа или контрольной точки освобождает текстуры предыдущих этапов, которые не использует новый. Без этого они остаются в видеопамяти, пока её не станет не хватать. В одном тесте это сохранило 69 FPS там, где игра упала до 57 после 28 загрузок, но в более длинном тесте игра всё равно замедлялась после многих загрузок (issue #20), поэтому пока по умолчанию выключено. Выкл. — исходное поведение эмулятора.",
     "Keep GPU-only textures": "Сохранять текстуры только на GPU",
@@ -1446,7 +1458,16 @@
     "Tattoos": "Татуировки",
     "The tattoos on the boy's skin fade as the story goes on. None hides them, Full keeps them as they are at the start, Full and glowing adds the glow they get at times in the story, Faded shows them at their thinnest. Only his skin changes, his clothes stay as they are. These are the game's own tattoos, and your save keeps its own level. Stays on through new stages and loading a save, and is kept for the next start.": "Татуировки на коже мальчика бледнеют по ходу истории. «Нет» скрывает их, «Полностью» показывает их как в начале, «Полностью и светятся» добавляет свечение, которое иногда появляется в истории, «Бледные» показывает их самыми тонкими. Меняется только его кожа, одежда остаётся прежней. Это собственные татуировки игры, а сохранение хранит свой уровень. Сохраняется в новых этапах и при загрузке сохранения, а также запоминается до следующего запуска.",
     "Faded": "Бледные",
+    "Shadow timing": "Тайминг теней",
+    "Staggered (faster)": "Вразбивку (быстрее)",
+    "Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped.": "Только Arico Engine. Реже перерисовывает дальние карты теней: ближайшую каждый кадр, следующую каждый 2-й кадр, дальние каждый 3-й. Немного больше FPS на Steam Deck; дальние тени могут отставать от движущихся объектов на кадр. Каждый кадр — как в оригинале.",
+    "Greyed: not available with the Arico Engine yet.": "Серое: пока недоступно с Arico Engine.",
+    "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "С Arico Engine работает поверх сглаживания (DLAA, FSR или TAA) или апскейлера: использует их глубину и движение.",
     "The game cannot start": "Игру невозможно запустить",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "В этой копии The Last Guardian нет обновления 01.03.\n\nПорт сделан для кода игры из обновления 01.03. С любой другой версией настройки частоты кадров и исправления порта работать не могут.\n\nУстановите обновление 01.03 поверх базовой игры, в ту же папку, и запустите игру снова."
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "В этой копии The Last Guardian нет обновления 01.03.\n\nПорт сделан для кода игры из обновления 01.03. С любой другой версией настройки частоты кадров и исправления порта работать не могут.\n\nУстановите обновление 01.03 поверх базовой игры, в ту же папку, и запустите игру снова.",
+    "Resolution (requires restart)": "Разрешение (нужен перезапуск)",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Размер картинки, которую рисует игра. Задаётся при запуске: для смены нужно «Применить и перезапустить» (или изменение вступит в силу при следующем запуске). Меньше — быстрее; на Steam Deck, подключённом к телевизору, 1280 x 720 (16:9) подходит телевизору и работает лучше всего. 21:9 и 32:9 расширяют обзор; 32:9 — экспериментальное.",
+    "Now:": "Сейчас:",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION задан вне игры и будет главнее при следующем запуске:"
   }
 }

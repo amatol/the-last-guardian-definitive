@@ -168,7 +168,6 @@
     "launcher.resolution": "Resolução",
     "launcher.resolution_hint": "Renderizado nativamente; mais largo que 16:9 mostra mais da cena e leva o HUD às bordas",
     "launcher.fps_30": "30 FPS (como no PS4)",
-    "launcher.deck_preset": "Steam Deck (experimental)",
     "launcher.fps_60": "60 FPS",
     "launcher.fps_unlocked": "Livre",
     "launcher.fps_hint": "60/livre alteram o eboot 1.03 na memória. Livre reduz a taxa base em cerca de 10 FPS em relação a 60 no mesmo lugar; escolha 60, a não ser que seu PC rode bem acima de 60",
@@ -570,6 +569,19 @@
     "launcher.disc_check_copy": "Copiar",
     "launcher.disc_check_copied": "Copiado: cole na sua issue do GitHub ou na sua mensagem.",
     "launcher.disc_check_open": "Abrir arquivo",
+    "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
+    "launcher.shadow_stagger": "Ritmo das sombras: sombras distantes com menos frequência",
+    "launcher.shadow_stagger_hint": "Só Arico Engine. Redesenha os mapas de sombra distantes com menos frequência: o mais próximo a cada quadro, o seguinte a cada 2 quadros e os distantes a cada 3. Alguns FPS a mais no Steam Deck; as sombras distantes podem ficar um quadro atrás de objetos em movimento. Desligado é como o jogo original.",
+    "launcher.flags_deck": "Steam Deck",
+    "launcher.deck_job_sleep": "Workers dormem enquanto esperam",
+    "launcher.deck_job_sleep_hint": "As threads de trabalho do jogo dormem em vez de girar enquanto esperam umas pelas outras. No Steam Deck o processador e os gráficos dividem um único orçamento de energia, então os gráficos recebem mais: lá, cerca de 14% mais FPS em média, principalmente em lutas. Em um PC de mesa custa FPS. As entradas do Steam Deck nas predefinições gráficas ligam isso, junto com \"Ordem de engate do Trico\".",
+    "launcher.deck_sr2_edge": "Ordem de engate do Trico",
+    "launcher.deck_sr2_edge_hint": "Por @thearturord, obrigado! Faz a etapa de engate do Trico esperar até o jogo reiniciar sua tabela de itens, para que os workers dormindo não possam mudar a ordem. Use junto com \"Workers dormem enquanto esperam\".",
+    "launcher.renderer_default": "Motor clássico (modo de manutenção)",
+    "launcher.renderer_vulkan": "Arico Engine (novo)",
+    "launcher.arico_notice_title": "Arico Engine",
+    "launcher.arico_notice": "O jogo agora inicia com a Arico Engine, um renderizador novo. Suas outras configurações continuam como estavam.\n\nSe algo parecer errado ou rodar mal, você pode voltar a qualquer momento: página {video}, {renderer}: {default}. Relate o problema com o log para que possa ser corrigido.",
+    "launcher.renderer_hint": "Motor clássico (modo de manutenção): o renderizador com todas as opções gráficas, que reproduz o trabalho gráfico do PS4 na sua placa de vídeo. Ainda recebe correções, mas não novos recursos.\n\nArico Engine (padrão): um novo motor que desenha direto das próprias chamadas de renderização do jogo com seu próprio código Vulkan, então o trabalho gráfico do PS4 nunca é gerado nem reproduzido, o que poupa trabalho do processador. Tem DLAA, FSR 3.1, FSR 4, TAA e XeSS, geração de quadros, oclusão ambiente e ritmo das sombras. Ainda não: HDR, nitidez, pacotes de texturas, resolução das sombras, viés de LOD, filtragem anisotrópica e as chaves de memória (em cinza). Reinicie o jogo para trocar. As entradas do Steam Deck na lista de predefinições o escolhem.\n\nO Arico Engine é obra de @thearturord. Muito trabalho foi investido nele, com ótimos resultados.",
     "launcher.old_version": "Versão do jogo {version}: instale a atualização 01.03, o jogo não inicia sem ela"
   },
   "items": {
@@ -727,9 +739,9 @@
     },
     "menu:slow_motion": {
       "name": "Correção do travamento em câmera lenta (60 FPS / sem limite)",
-      "what": "Corrige um bug conhecido do jogo a 60 FPS e sem limite: dois momentos em câmera lenta ficam travados e podem congelar o jogo (o menino erra o agarrão e nada acontece). É o mesmo bug que fazia os patches de 60 FPS do PS4 congelarem aqui. Os momentos: o pulo na cauda do Trico (s06_FallingBridge, missão FB_e02_Demo_003, cena fb_110; issues #39, #40) e a ponte que desaba (s10_Pit, missão s10_06_Destroyed_Bridge_Gate_001, cena pi_160_p04_A). Recomendado: cair para 30 FPS só enquanto a câmera lenta toca, depois voltar. Ou pular a câmera lenta. A 30 FPS nada muda.",
+      "what": "Dois momentos do jogo acontecem em câmera lenta: o salto para a cauda do Trico (s06_FallingBridge) e a ponte que desaba (s10_Pit). Eles rodam na sua taxa de quadros, sem cair para 30 FPS. Ou pule a câmera lenta.",
       "choices": {
-        "0": "30 FPS na câmera lenta (recomendado)",
+        "0": "Manter a câmera lenta (recomendado)",
         "1": "Pular a câmera lenta"
       }
     },
@@ -1120,10 +1132,10 @@
     "64 MB (not recommended)": "64 MB (não recomendado)",
     "GPU readback batch": "Lote de leituras da GPU",
     "When the game reads GPU-written memory, also copy back the other GPU-written data around it. Off is fastest (2-5 FPS more in tests); 64 MB is not recommended.": "Quando o jogo lê memória escrita pela GPU, copia também os outros dados escritos pela GPU ao redor. Desligado é o mais rápido (2-5 FPS a mais nos testes); 64 MB não é recomendado.",
-    "30 FPS during slow motion (advised)": "30 FPS durante a câmera lenta (recomendado)",
+    "Keep the slow motion (advised)": "Manter a câmera lenta (recomendado)",
     "Skip the slow motion": "Pular a câmera lenta",
     "Slow-motion freeze fix (60 FPS / unlocked)": "Correção do travamento em câmera lenta (60 FPS / sem limite)",
-    "Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and can freeze the game. The same bug made the PS4 60 FPS patches freeze here. The moments: the jump to Trico's tail (s06_FallingBridge, cutscene fb_110) and the collapsing bridge (s10_Pit). Issues #39 and #40. At 30 FPS nothing changes. Applies when the scene starts.": "Corrige um bug conhecido do jogo a 60 FPS e sem limite: dois momentos em câmera lenta ficam travados e podem congelar o jogo. O mesmo bug fazia os patches de 60 FPS do PS4 travarem aqui. Os momentos: o salto para a cauda do Trico (s06_FallingBridge, cena fb_110) e a ponte que desaba (s10_Pit). Issues #39 e #40. A 30 FPS nada muda. Vale quando a cena começa.",
+    "Two moments play in slow motion: the jump to Trico's tail (s06_FallingBridge) and the collapsing bridge (s10_Pit). Applies when the scene starts.": "Dois momentos acontecem em câmera lenta: o salto para a cauda do Trico (s06_FallingBridge) e a ponte que desaba (s10_Pit). Vale quando a cena começa.",
     "Texture cleanup after loads": "Limpeza de texturas após carregamentos",
     "After each stage or checkpoint load, frees the textures of earlier stages that the new one does not use. Without it they stay in video memory until it runs short. In one test it kept 69 FPS where the game had dropped to 57 after 28 loads, but in a longer test the game still got slower over many loads (issue #20), so it is off by default for now. Off is the emulator's original behaviour.": "Após cada carregamento de fase ou de checkpoint, libera as texturas de fases anteriores que a nova não usa. Sem isso elas ficam na memória de vídeo até faltar espaço. Num teste manteve 69 FPS onde o jogo tinha caído para 57 após 28 carregamentos, mas num teste mais longo o jogo ainda ficou mais lento após muitos carregamentos (issue #20), então por enquanto vem desligado. Desligado é o comportamento original do emulador.",
     "Keep GPU-only textures": "Manter texturas só na GPU",
@@ -1345,7 +1357,7 @@
     "Lite shadows": "Sombras leves",
     "On (lighter)": "Ligado (mais leve)",
     "Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. Off is as shipped.": "Deixa de fora a mais próxima das quatro camadas de sombra do jogo, como o próprio jogo faz em algumas áreas. Alguns % a mais de FPS em CPUs antigas e no Steam Deck; as sombras perto da câmera ficam um pouco mais suaves. Desligado é como foi lançado.",
-    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Troca todas as configurações desta aba e o pacote de texturas de uma vez, ao vivo. Stock é o jogo como foi lançado; Recomendado é o padrão; PC modesto é Stock com sombras a 50% da distância e sombras leves, para PCs antigos ou mais fracos. Seus presets são arquivos na pasta presets, também listados no launcher.",
+    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Troca todas as configurações desta aba e o pacote de texturas de uma vez, ao vivo. Stock é o jogo como foi lançado; Recomendado é o padrão; PC modesto é Stock com sombras a 50% da distância, sombras leves e mapas de sombra de 1024 (motor novo), para PCs antigos ou mais fracos. Seus presets são arquivos na pasta presets, também listados no launcher.",
     "Set: press and hold two or more buttons together, then let go. The keyboard quit key needs Ctrl or Alt with a letter or number, or an F key. Insert opens this menu.": "Definir: segure dois ou mais botões juntos e depois solte. A tecla de sair do teclado precisa de Ctrl ou Alt com uma letra ou número, ou uma tecla F. Insert abre este menu.",
     "Quit game (keyboard)": "Sair do jogo (teclado)",
     "Press the key, for example Ctrl+X...": "Pressione a tecla, por exemplo Ctrl+X...",
@@ -1433,7 +1445,17 @@
     "%s does not run on this graphics card. Anti-aliasing is now set to FSR 3.1.": "O %s não funciona nesta placa de vídeo. O antisserrilhamento agora está em FSR 3.1.",
     "%s could not start. Updating the graphics driver may help. Anti-aliasing is now set to FSR 3.1.": "Não foi possível iniciar o %s. Atualizar o driver de vídeo pode ajudar. O antisserrilhamento agora está em FSR 3.1.",
     "%s stopped working. FSR 3.1 is used until the game is restarted.": "O %s parou de funcionar. O FSR 3.1 é usado até o jogo ser reiniciado.",
+    "Greyed with the Arico Engine because it has nothing for them to do. GPU readback batch: the graphics card uses the game's memory in place, so the normal renderer's copying back is not needed; the game's own read-backs wait for the card through the backend's own calls. Texture cleanup after loads, Keep GPU-only textures, Debug: texture cleanup follows the driver: it keeps no texture cache; every texture is freed together with the game's own texture, never earlier. Debug: give back freed buffer memory: it keeps no graphics card copy of the game's memory.": "Em cinza com o Arico Engine porque ele não tem nada para fazer com eles. Lote de leituras da GPU: a placa de vídeo usa a memória do jogo diretamente, então a cópia de volta do renderizador normal não é necessária; as leituras do próprio jogo esperam a placa pelas chamadas do próprio backend. Limpeza de texturas após carregamentos, Manter texturas só na GPU, Debug: limpeza de texturas segue o driver: não mantém cache de texturas; cada textura é liberada junto com a textura do jogo, nunca antes. Debug: devolver memória de buffer liberada: não mantém cópia da memória do jogo na placa de vídeo.",
+    "Shadow timing": "Ritmo das sombras",
+    "Staggered (faster)": "Escalonado (mais rápido)",
+    "Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped.": "Só Arico Engine. Redesenha os mapas de sombra distantes com menos frequência: o mais próximo a cada quadro, o seguinte a cada 2 quadros e os distantes a cada 3. Alguns FPS a mais no Steam Deck; as sombras distantes podem ficar um quadro atrás de objetos em movimento. A cada quadro é como o jogo original.",
+    "Greyed: not available with the Arico Engine yet.": "Em cinza: ainda não disponível com o Arico Engine.",
+    "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "Com o Arico Engine funciona sobre um anti-aliasing (DLAA, FSR ou TAA) ou um upscaler: usa a profundidade e o movimento deles.",
     "The game cannot start": "O jogo não pode ser iniciado",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "Esta cópia de The Last Guardian não tem a atualização 01.03.\n\nO port foi feito para o código do jogo da atualização 01.03. Com qualquer outra versão, as configurações de taxa de quadros e as correções do port não funcionam.\n\nInstale a atualização 01.03 por cima do jogo base, na mesma pasta, e depois inicie o jogo de novo."
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "Esta cópia de The Last Guardian não tem a atualização 01.03.\n\nO port foi feito para o código do jogo da atualização 01.03. Com qualquer outra versão, as configurações de taxa de quadros e as correções do port não funcionam.\n\nInstale a atualização 01.03 por cima do jogo base, na mesma pasta, e depois inicie o jogo de novo.",
+    "Resolution (requires restart)": "Resolução (exige reiniciar)",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "O tamanho da imagem que o jogo desenha. Definido ao iniciar: mudar exige Aplicar e reiniciar (ou vale no próximo início). Menor é mais rápido; num Steam Deck ligado a uma TV, 1280 x 720 (16:9) se ajusta à TV e roda melhor. 21:9 e 32:9 ampliam a visão; 32:9 é experimental.",
+    "Now:": "Agora:",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION está definido fora do jogo e vale no próximo início:"
   }
 }

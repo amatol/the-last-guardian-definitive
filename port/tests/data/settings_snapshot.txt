@@ -30,6 +30,7 @@ overlay_corner=1
 overlay_opacity=50
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -37,7 +38,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -114,6 +114,7 @@ fog_distance=100
 haze_fringe=0
 grass_smooth=1
 shadow_lite=0
+shadow_stagger=0
 fov=70
 slow_motion=0
 credits_fps=30
@@ -122,7 +123,7 @@ aniso=16
 texture_pack=off
 live_resolution=0
 -- not saved: rcas=1 rcas_strength=75 cas=1 cas_strength=100 async_shaders=0
--- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == empty tlg.ini
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -155,6 +156,7 @@ overlay_corner=1
 overlay_opacity=50
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -162,7 +164,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -239,6 +240,7 @@ fog_distance=100
 haze_fringe=0
 grass_smooth=1
 shadow_lite=0
+shadow_stagger=0
 fov=70
 slow_motion=0
 credits_fps=30
@@ -247,7 +249,7 @@ aniso=16
 texture_pack=off
 live_resolution=0
 -- not saved: rcas=1 rcas_strength=75 cas=1 cas_strength=100 async_shaders=0
--- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == comments and lines without =
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -280,6 +282,7 @@ overlay_corner=1
 overlay_opacity=50
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -287,7 +290,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -364,6 +366,7 @@ fog_distance=100
 haze_fringe=0
 grass_smooth=1
 shadow_lite=0
+shadow_stagger=0
 fov=70
 slow_motion=0
 credits_fps=30
@@ -372,7 +375,7 @@ aniso=16
 texture_pack=off
 live_resolution=0
 -- not saved: rcas=1 rcas_strength=75 cas=1 cas_strength=100 async_shaders=0
--- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=0 upscaler=5 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == every key 1
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -405,6 +408,7 @@ overlay_corner=1
 overlay_opacity=1
 overlay_layout=1
 menu_tab=1
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -412,7 +416,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=1
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -489,6 +492,7 @@ fog_distance=1
 haze_fringe=1
 grass_smooth=1
 shadow_lite=1
+shadow_stagger=0
 fov=50
 slow_motion=1
 credits_fps=30
@@ -501,7 +505,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=1
 -- not saved: rcas=1 rcas_strength=1 cas=1 cas_strength=1 async_shaders=0
--- startup: preset=1 upscaler=5 object_motion=0 output_res=1 live_resolution=1 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=1 upscaler=5 object_motion=0 output_res=1 live_resolution=1 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == every key 0
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -534,6 +538,7 @@ overlay_corner=0
 overlay_opacity=0
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=0
 fps_limit=0
@@ -541,7 +546,6 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=0
 deferred_readback=0
@@ -561,7 +565,7 @@ mouse_sensitivity=0.05
 mouse_invert_y=0
 key_map=0
 dlaa=0
-shadow_scale=1
+shadow_scale=0
 smaa=0
 color_adjust=0
 color_brightness=0.00
@@ -618,6 +622,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=0
@@ -630,7 +635,7 @@ dlss_fg_supported=0
 fsr4_supported=0
 live_resolution=0
 -- not saved: rcas=0 rcas_strength=0 cas=0 cas_strength=0 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == every key 2
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -663,6 +668,7 @@ overlay_corner=2
 overlay_opacity=2
 overlay_layout=0
 menu_tab=2
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -670,7 +676,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=1
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -747,6 +752,7 @@ fog_distance=2
 haze_fringe=2
 grass_smooth=2
 shadow_lite=2
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=30
@@ -759,7 +765,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=1
 -- not saved: rcas=1 rcas_strength=2 cas=1 cas_strength=2 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=1 live_resolution=1 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=1 live_resolution=1 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == every key too high
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -792,6 +798,7 @@ overlay_corner=1
 overlay_opacity=100
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -799,7 +806,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=1
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -876,6 +882,7 @@ fog_distance=400
 haze_fringe=400
 grass_smooth=400
 shadow_lite=400
+shadow_stagger=0
 fov=110
 slow_motion=0
 credits_fps=30
@@ -888,7 +895,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=1
 -- not saved: rcas=1 rcas_strength=75 cas=1 cas_strength=100 async_shaders=0
--- startup: preset=6 upscaler=0 object_motion=0 output_res=1 live_resolution=1 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=6 upscaler=0 object_motion=0 output_res=1 live_resolution=1 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == every key negative
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -921,6 +928,7 @@ overlay_corner=1
 overlay_opacity=0
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=1
 fps_limit=0
@@ -928,7 +936,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=1
-render_resolution=native
 engine_fps=120
 hdr=1
 deferred_readback=1
@@ -1005,6 +1012,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=30
@@ -1017,7 +1025,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=0
 -- not saved: rcas=1 rcas_strength=75 cas=1 cas_strength=100 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == every key a fraction
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1050,6 +1058,7 @@ overlay_corner=0
 overlay_opacity=0
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=0
 fps_limit=0
@@ -1057,7 +1066,6 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=0
 deferred_readback=0
@@ -1134,6 +1142,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=0
@@ -1146,7 +1155,7 @@ dlss_fg_supported=0
 fsr4_supported=0
 live_resolution=0
 -- not saved: rcas=0 rcas_strength=0 cas=0 cas_strength=0 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == every key empty
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1179,6 +1188,7 @@ overlay_corner=0
 overlay_opacity=0
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=0
 fps_limit=0
@@ -1186,7 +1196,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=1
-render_resolution=native
 engine_fps=120
 hdr=0
 deferred_readback=0
@@ -1263,6 +1272,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=0
@@ -1275,7 +1285,7 @@ dlss_fg_supported=0
 fsr4_supported=0
 live_resolution=0
 -- not saved: rcas=0 rcas_strength=75 cas=0 cas_strength=100 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=1
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=1
 == every key garbage
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1308,6 +1318,7 @@ overlay_corner=0
 overlay_opacity=0
 overlay_layout=0
 menu_tab=0
+overlay_low1=1
 display_mode=windowed
 vsync=0
 fps_limit=0
@@ -1315,7 +1326,6 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=native
 engine_fps=120
 hdr=0
 deferred_readback=0
@@ -1392,6 +1402,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=50
 slow_motion=0
 credits_fps=0
@@ -1404,7 +1415,7 @@ dlss_fg_supported=0
 fsr4_supported=0
 live_resolution=0
 -- not saved: rcas=0 rcas_strength=0 cas=0 cas_strength=0 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 render_resolution=0 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=1 live_resolution=0 resolution=1 engine_fps=120 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == a normal file
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1437,6 +1448,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -1444,12 +1456,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -1521,6 +1533,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -1533,7 +1546,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=off
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1566,6 +1579,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -1573,12 +1587,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -1650,6 +1664,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -1662,7 +1677,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=taa
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1695,6 +1710,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -1702,12 +1718,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -1779,6 +1795,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -1791,7 +1808,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=4 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=4 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=dlss
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1824,6 +1841,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -1831,12 +1849,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -1908,6 +1926,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -1920,7 +1939,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=fsr3
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -1953,6 +1972,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -1960,12 +1980,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2037,6 +2057,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2049,7 +2070,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=1 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=1 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=fsr4
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2082,6 +2103,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2089,12 +2111,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2166,6 +2188,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2178,7 +2201,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=fsr411
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2211,6 +2234,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2218,12 +2242,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2295,6 +2319,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2307,7 +2332,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=3 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=3 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=xess
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2340,6 +2365,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2347,12 +2373,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2424,6 +2450,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2436,7 +2463,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=6 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=6 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == upscaler=bogus
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2469,6 +2496,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2476,12 +2504,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2553,6 +2581,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2565,7 +2594,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=6 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=6 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == old file without aa_row
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2598,6 +2627,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2605,12 +2635,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2682,6 +2712,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2694,7 +2725,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == old file with AA off
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2727,6 +2758,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2734,12 +2766,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2811,6 +2843,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2823,7 +2856,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == button icons by name
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2856,6 +2889,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2863,12 +2897,12 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
 stale_readback=0
 restart_unconfirmed=0
+resolution=1280x720
 frame_generation=1
 audio_device=Speakers (Realtek)
 audio_surround=1
@@ -2940,6 +2974,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -2952,7 +2987,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == output_res not in the list
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -2985,6 +3020,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -2992,7 +3028,137 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
+engine_fps=60
+hdr=1
+deferred_readback=0
+stale_readback=0
+restart_unconfirmed=0
+resolution=1280x720
+frame_generation=1
+audio_device=Speakers (Realtek)
+audio_surround=1
+trophy_key=F9
+trophy_popup=0
+keep_gpu_textures=0
+shader_prebuild=0
+arena_release=0
+gc_live_budget=0
+mouse_enabled=1
+mouse_sensitivity=2.25
+mouse_invert_y=0
+key_map=w=up;s=down
+dlaa=0
+shadow_scale=2
+smaa=1
+color_adjust=1
+color_brightness=0.10
+color_contrast=1.20
+color_saturation=0.80
+color_gamma=1.10
+game_smaa=0
+level_select=0
+photo_hdr=0
+pad_combo_quit=l2+r2+options
+pad_combo_menu=l2+r3
+pad_combo_qa=l1+l3
+pad_combo_photo=l3+r3
+quit_key=ctrl+x
+pad_photo_shot=square
+pad_photo_up=r2
+pad_photo_down=l2
+pad_photo_fast=r1
+pad_photo_slow=l1
+pad_photo_help=up
+pad_photo_world=down
+pad_photo_sticks=left
+photo_invert_y=0
+trico_drool=0
+trico_helmet=0
+boy_look=0
+boy_tattoos=0
+trico_fur=0
+button_icons=1
+hide_hints=0
+trico_favourites=3,7,12
+trico_bar_group=2
+mod_treasures=0
+mod_horns=0
+mod_foxtail=0
+mod_plays=0
+mod_throw_up=0
+mod_hints=0
+mod_mischief=0
+trust_meter=0
+leaf_ao=0
+bloom=150
+dof=0
+motion_blur=0
+vignette_add=0
+ssao=0
+ssr=0
+game_sharpen=0
+shadow_distance=0
+trico_feathers=0
+boy_wind=0
+tree_wind=0
+fog_distance=0
+haze_fringe=0
+grass_smooth=0
+shadow_lite=0
+shadow_stagger=0
+fov=90
+slow_motion=0
+credits_fps=60
+lod_bias=-2
+aniso=8
+texture_pack=off
+dlss_supported=1
+xess_supported=0
+dlss_fg_supported=1
+fsr4_supported=1
+live_resolution=auto
+-- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+== resolution: the running size
+# tlg settings (in-game menu: Insert / R3+L2)
+aa_row=1
+upscaler=off
+preset=2
+sharpen=1
+sharpness=0.35
+jitter=1
+reactive=1
+object_motion=0
+reactive_scale=1.50
+reactive_threshold=0.20
+reactive_max=0.90
+debug_view=0
+show_fps=1
+fsr4_auto_exposure=0
+fsr4_invert_jitter=0
+fsr_velocity=0.75
+dlss_preset=11
+output_res=2560x1440
+overlay_fps=0
+overlay_frametime=0
+overlay_upscaler=0
+overlay_gpu=0
+overlay_cpu=0
+overlay_ram=0
+overlay_vram=0
+overlay_scale=120
+overlay_corner=2
+overlay_opacity=80
+overlay_layout=1
+menu_tab=3
+overlay_low1=1
+display_mode=borderless
+vsync=0
+fps_limit=0
+fsr1=0
+frames_queued=0
+readback_batch=0
+texture_cleanup=0
 engine_fps=60
 hdr=1
 deferred_readback=0
@@ -3069,6 +3235,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3081,7 +3248,137 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+== resolution not in the list
+# tlg settings (in-game menu: Insert / R3+L2)
+aa_row=1
+upscaler=off
+preset=2
+sharpen=1
+sharpness=0.35
+jitter=1
+reactive=1
+object_motion=0
+reactive_scale=1.50
+reactive_threshold=0.20
+reactive_max=0.90
+debug_view=0
+show_fps=1
+fsr4_auto_exposure=0
+fsr4_invert_jitter=0
+fsr_velocity=0.75
+dlss_preset=11
+output_res=2560x1440
+overlay_fps=0
+overlay_frametime=0
+overlay_upscaler=0
+overlay_gpu=0
+overlay_cpu=0
+overlay_ram=0
+overlay_vram=0
+overlay_scale=120
+overlay_corner=2
+overlay_opacity=80
+overlay_layout=1
+menu_tab=3
+overlay_low1=1
+display_mode=borderless
+vsync=0
+fps_limit=0
+fsr1=0
+frames_queued=0
+readback_batch=0
+texture_cleanup=0
+engine_fps=60
+hdr=1
+deferred_readback=0
+stale_readback=0
+restart_unconfirmed=0
+frame_generation=1
+audio_device=Speakers (Realtek)
+audio_surround=1
+trophy_key=F9
+trophy_popup=0
+keep_gpu_textures=0
+shader_prebuild=0
+arena_release=0
+gc_live_budget=0
+mouse_enabled=1
+mouse_sensitivity=2.25
+mouse_invert_y=0
+key_map=w=up;s=down
+dlaa=0
+shadow_scale=2
+smaa=1
+color_adjust=1
+color_brightness=0.10
+color_contrast=1.20
+color_saturation=0.80
+color_gamma=1.10
+game_smaa=0
+level_select=0
+photo_hdr=0
+pad_combo_quit=l2+r2+options
+pad_combo_menu=l2+r3
+pad_combo_qa=l1+l3
+pad_combo_photo=l3+r3
+quit_key=ctrl+x
+pad_photo_shot=square
+pad_photo_up=r2
+pad_photo_down=l2
+pad_photo_fast=r1
+pad_photo_slow=l1
+pad_photo_help=up
+pad_photo_world=down
+pad_photo_sticks=left
+photo_invert_y=0
+trico_drool=0
+trico_helmet=0
+boy_look=0
+boy_tattoos=0
+trico_fur=0
+button_icons=1
+hide_hints=0
+trico_favourites=3,7,12
+trico_bar_group=2
+mod_treasures=0
+mod_horns=0
+mod_foxtail=0
+mod_plays=0
+mod_throw_up=0
+mod_hints=0
+mod_mischief=0
+trust_meter=0
+leaf_ao=0
+bloom=150
+dof=0
+motion_blur=0
+vignette_add=0
+ssao=0
+ssr=0
+game_sharpen=0
+shadow_distance=0
+trico_feathers=0
+boy_wind=0
+tree_wind=0
+fog_distance=0
+haze_fringe=0
+grass_smooth=0
+shadow_lite=0
+shadow_stagger=0
+fov=90
+slow_motion=0
+credits_fps=60
+lod_bias=-2
+aniso=8
+texture_pack=off
+dlss_supported=1
+xess_supported=0
+dlss_fg_supported=1
+fsr4_supported=1
+live_resolution=auto
+-- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == long key_map
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3114,6 +3411,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3121,7 +3419,6 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=0
@@ -3198,6 +3495,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3210,7 +3508,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
+-- startup: preset=2 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=1 shader_prebuild=0
 == env: every override 1
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3243,6 +3541,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3250,7 +3549,6 @@ fsr1=0
 frames_queued=1
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=1
 deferred_readback=1
@@ -3327,6 +3625,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=1
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3339,7 +3638,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=1 rcas_strength=40 cas=1 cas_strength=30 async_shaders=1
--- startup: preset=1 upscaler=0 object_motion=1 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
+-- startup: preset=1 upscaler=0 object_motion=1 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=120 deferred_readback=1 stale_readback=1 hdr=1 shader_prebuild=1
 == env: every override 0
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3372,6 +3671,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3379,7 +3679,6 @@ fsr1=0
 frames_queued=0
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -3456,6 +3755,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3468,7 +3768,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=0 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=0 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=120 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == env: numbers
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3501,6 +3801,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3508,7 +3809,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -3585,6 +3885,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3597,7 +3898,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=3 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=1000 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=3 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=1000 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == env: upscaler dlss
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3630,6 +3931,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3637,7 +3939,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -3714,6 +4015,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3726,7 +4028,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=3 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=3 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == env: upscaler fsr4
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3759,6 +4061,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3766,7 +4069,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -3843,6 +4145,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3855,7 +4158,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=3 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=3 upscaler=2 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == env: upscaler bogus
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -3888,6 +4191,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -3895,7 +4199,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -3972,6 +4275,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -3984,7 +4288,7 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=3 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=3 upscaler=0 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
 == back to a normal file
 # tlg settings (in-game menu: Insert / R3+L2)
 aa_row=1
@@ -4017,6 +4321,7 @@ overlay_corner=2
 overlay_opacity=80
 overlay_layout=1
 menu_tab=3
+overlay_low1=1
 display_mode=borderless
 vsync=0
 fps_limit=0
@@ -4024,7 +4329,6 @@ fsr1=0
 frames_queued=2
 readback_batch=0
 texture_cleanup=0
-render_resolution=1440p
 engine_fps=60
 hdr=0
 deferred_readback=0
@@ -4101,6 +4405,7 @@ fog_distance=0
 haze_fringe=0
 grass_smooth=0
 shadow_lite=0
+shadow_stagger=0
 fov=90
 slow_motion=0
 credits_fps=60
@@ -4113,4 +4418,4 @@ dlss_fg_supported=1
 fsr4_supported=1
 live_resolution=auto
 -- not saved: rcas=0 rcas_strength=40 cas=0 cas_strength=30 async_shaders=0
--- startup: preset=1 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 render_resolution=3 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0
+-- startup: preset=1 upscaler=5 object_motion=0 output_res=2 live_resolution=-1 resolution=1 engine_fps=60 applied_engine_fps=60 deferred_readback=0 stale_readback=0 hdr=0 shader_prebuild=0

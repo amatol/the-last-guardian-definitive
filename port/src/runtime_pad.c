@@ -28,6 +28,13 @@
 #include <time.h>
 #include <SDL3/SDL.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <windows.h> /* VKB: VirtualQuery (auto start) */
+#else
+#include <sys/uio.h> /* VKB: process_vm_readv (auto start, Linux) */
+#include <unistd.h>
+#include <errno.h>
+#endif
 
 #define ERR_INVALID_ARG ((int32_t)0x80920001)
 #define ERR_INVALID_HANDLE ((int32_t)0x80920003)
@@ -86,7 +93,8 @@ static uint8_t connected_count;
 static uint64_t now_us(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (uint64_t)t.tv_sec*1000000u+(uint64_t)t.tv_nsec/1000u; }
 /* TLG_STICK_DEADZONE (0..0.5, default 0.10): stick values inside it read as centered, the rest
  * is rescaled, so worn sticks (drift) don't move the character or camera. TLG_STICK_DEADZONE_RIGHT
- * sets the right stick apart (default: the same as the left). */
+ * sets the right stick apart (default: the same as the left). It is the whole dead zone the game
+ * gets: the game's own one is taken out where the sticks are handed over (stick_to_game). */
 static float env_fraction(const char *name, float fallback, float max) {
     const char *e=getenv(name);
     float v=e && *e ? (float)atof(e) : fallback;
@@ -119,6 +127,61 @@ static void stick_pair(int16_t vx, int16_t vy, int right, uint8_t *ox, uint8_t *
     float scale=((mag>1.f ? 1.f : mag)-zone)/((1.f-zone)*mag);
     *ox=to_byte(fx*scale);
     *oy=to_byte(fy*scale);
+}
+/* The game's own stick dead zone (issue 351). The game reads each stick as (byte-128)/128 per axis,
+ * counts a deflection shorter than its own radius (25 %) as centred and stretches the rest back to
+ * 0..1. Our dead zone came on top of that: 0 % acted as 25 %, 50 % as 62.5 %. Up to the hand-over
+ * to the game the sticks here are the player's stick (the pad past our dead zone, the keys, the
+ * mouse, the pad file, a replay; photo mode reads them so too); at the hand-over a pushed stick is
+ * moved out past the game's radius, so the strength the game computes is the player's stick and
+ * the dead zone is ours alone. The radius is read from the game's stick reader constants (Ghidra
+ * 0x24f1874: 1/128, 1, -1, -3, -0.5, radius, -radius, 1/(1-radius)), not assumed; when they are
+ * not there (another game version) or TLG_LEGACY_STICK_DEADZONE=1, the sticks go as they are and
+ * our dead zone adds to the game's, as before. The log says which, once. */
+static uintptr_t auto_image;      /* the game's image (runtime_pad_set_image, below) */
+static uint64_t auto_image_size;
+static int auto_readable(uint64_t address, size_t size);
+static float game_stick_radius(void) {
+    enum { GAME_STICK_READER=0x14f1874 };
+    static int known;
+    static float radius;
+    if (known) return radius;
+    if (!auto_image) return 0.f; /* not loaded yet: the game reads no pad before that */
+    known=1;
+    const char *legacy=getenv("TLG_LEGACY_STICK_DEADZONE");
+    if (legacy && *legacy=='1') {
+        puts("Runtime: stick dead zone adds to the game's own (TLG_LEGACY_STICK_DEADZONE=1)");
+        return radius=0.f;
+    }
+    float c[8]={0};
+    const int readable=auto_image_size>GAME_STICK_READER+sizeof(c) && auto_readable(auto_image+GAME_STICK_READER,sizeof(c));
+    if (readable) memcpy(c,(const void *)(auto_image+GAME_STICK_READER),sizeof(c));
+    const float r=c[5];
+    if (c[0]==1.f/128.f && c[1]==1.f && c[2]==-1.f && c[3]==-3.f && c[4]==-0.5f && r>0.f && r<0.9f && c[6]==-r &&
+        fabsf(c[7]*(1.f-r)-1.f)<1e-5f) {
+        radius=r;
+        printf("Runtime: stick dead zone left %.0f %%, right %.0f %% (the game's own %.0f %% taken out)\n",
+               stick_deadzone(0)*100.f,stick_deadzone(1)*100.f,r*100.f);
+    } else {
+        printf("Runtime: stick dead zone left %.0f %%, right %.0f %%, adds to the game's own: %s\n",
+               stick_deadzone(0)*100.f,stick_deadzone(1)*100.f,
+               readable ? "the game's stick reader is not where this game version has it"
+                        : "the game's memory could not be read there (see the line before, if any)");
+    }
+    return radius;
+}
+/* -1..1 to the game's byte, rounded away from the centre so the length the game reads is never short. */
+static uint8_t game_axis(float v) {
+    const int b=(int)ceilf(fabsf(v)*128.f-1e-3f), x=128+(v<0 ? -b : b);
+    return (uint8_t)(x<0 ? 0 : x>255 ? 255 : x);
+}
+static float stick_axis(uint8_t b) { return b>=128 ? (float)(b-128)/127.f : (float)(b-128)/128.f; }
+static void stick_to_game(uint8_t *x, uint8_t *y, float radius) {
+    if (*x==128 && *y==128) return;
+    const float fx=stick_axis(*x), fy=stick_axis(*y), length=hypotf(fx,fy);
+    const float reach=radius+(1.f-radius)*(length>1.f ? 1.f : length);
+    *x=game_axis(fx/length*reach);
+    *y=game_axis(fy/length*reach);
 }
 static uint8_t trigger(int16_t v) { int x=v>>7; return (uint8_t)(x<0 ? 0 : x>255 ? 255 : x); }
 static uint16_t touch_axis(float v, int max) {
@@ -746,6 +809,74 @@ static void sample_host(PadData *d) {
 static struct { uint32_t buttons; int stick[4]; } injected={0,{-1,-1,-1,-1}};
 static int replay_armed;      /* 1 while a TLG_PAD_REPLAY recording plays, 2 once it ended */
 static uint64_t replay_start; /* 0: (re)start at the next sample */
+/* VKB (development, from the old port): TLG_AUTO_START=1 (also on with TLG_HEADLESS=1 unless TLG_AUTO_START=0): passes the title screen and picks Continue by itself, without a window in front or a keyboard (for automated runs and tests). The game's
+ * menu manager (CUSA03627: *(*(image + 0x5832568) + 0xd0), Ghidra 0x6832568) tells the state: +0xe0 counts while a title or menu screen waits for input
+ * (0 during start-up and in the level), +0x218 becomes 1 once Continue is chosen and stays 1. The pad presses Cross for 150 ms every
+ * TLG_AUTO_START_GAP ms (default 2500) while a screen waits, and stops for good once Continue is chosen (or after TLG_AUTO_START_LIMIT seconds, default 300).
+ * Not the game version this knows: nothing is pressed. */
+void runtime_pad_set_image(uintptr_t image, uint64_t size) { auto_image=image; auto_image_size=size; }
+static int auto_readable(uint64_t address, size_t size) {
+    if (address<0x10000 || address>0x7fffffffffffull) return 0;
+#ifdef _WIN32
+    MEMORY_BASIC_INFORMATION info;
+    for (uint64_t at=address; at<address+size;) {
+        if (!VirtualQuery((const void *)(uintptr_t)at,&info,sizeof(info)) || info.State!=MEM_COMMIT || (info.Protect&(PAGE_NOACCESS|PAGE_GUARD))) return 0;
+        at=(uint64_t)(uintptr_t)info.BaseAddress+info.RegionSize;
+    }
+#else
+    /* Linux: the kernel copies the range from this process; EFAULT when a page of it is not mapped or not readable
+     * (the counterpart of the VirtualQuery test above, without touching the memory from this thread). */
+    unsigned char copy[64];
+    for (uint64_t at=address; at<address+size;) {
+        size_t n=(size_t)(address+size-at); if (n>sizeof(copy)) n=sizeof(copy);
+        struct iovec local={copy,n}, remote={(void *)(uintptr_t)at,n};
+        const ssize_t got=process_vm_readv(getpid(),&local,1,&remote,1,0);
+        if (got!=(ssize_t)n) { /* short count: the range ends in a page that is not readable */
+            /* EFAULT is the answer "not readable"; any other error means the test itself cannot run here
+             * (ptrace policy, seccomp): said once, the auto start then never presses anything. */
+            static int told;
+            if (got<0 && errno!=EFAULT && !told) { told=1; fprintf(stderr,"TLG_AUTO_START: readability test unavailable (process_vm_readv: errno %d), auto start presses nothing\n",errno); }
+            return 0;
+        }
+        at+=n;
+    }
+#endif
+    return 1;
+}
+static int auto_menu(uint32_t *counter, uint32_t *selected) {
+    enum { MENU_GLOBAL=0x5832568, MENU_OFFSET=0xd0, COUNTER=0xe0, SELECTED=0x218 };
+    uint64_t global=auto_image+MENU_GLOBAL, pointer, menu;
+    if (!auto_image || auto_image_size<=MENU_GLOBAL+8 || !auto_readable(global,8)) return 0;
+    memcpy(&pointer,(const void *)(uintptr_t)global,8);
+    if (!auto_readable(pointer+MENU_OFFSET,8)) return 0;
+    memcpy(&menu,(const void *)(uintptr_t)(pointer+MENU_OFFSET),8);
+    if (!auto_readable(menu+COUNTER,4) || !auto_readable(menu+SELECTED,4)) return 0;
+    memcpy(counter,(const void *)(uintptr_t)(menu+COUNTER),4);
+    memcpy(selected,(const void *)(uintptr_t)(menu+SELECTED),4);
+    return 1;
+}
+static uint32_t auto_start_buttons(void) {
+    static int mode=-1, done; static uint64_t first, next_press, pulse_end; static uint64_t gap_us=2500000, limit_us=300000000;
+    if (mode<0) {
+        const char *e=getenv("TLG_AUTO_START"), *h=getenv("TLG_HEADLESS");
+        /* TLG_HEADLESS=1 implies the auto start (a hidden window has nobody to press Continue); TLG_AUTO_START=0 turns it off again */
+        mode=e && *e ? strcmp(e,"0")!=0 : (h && *h && strcmp(h,"0"));
+        const char *g=getenv("TLG_AUTO_START_GAP"), *l=getenv("TLG_AUTO_START_LIMIT");
+        if (g && atoi(g)>0) gap_us=(uint64_t)atoi(g)*1000u;
+        if (l && atoi(l)>0) limit_us=(uint64_t)atoi(l)*1000000u;
+        if (mode) puts("Runtime: auto start on: Cross is pressed on the title screen and on Continue");
+    }
+    if (!mode || done) return 0;
+    uint32_t counter=0, selected=0;
+    if (!auto_menu(&counter,&selected)) return 0;
+    uint64_t now=now_us();
+    if (selected==1) { done=1; printf("Runtime: auto start: Continue chosen after %.1f s\n",first ? (double)(now-first)/1e6 : 0.0); return 0; }
+    if (counter==0) return 0;
+    if (!first) { first=now; next_press=now; puts("Runtime: auto start: the title screen waits for input"); }
+    if (now-first>limit_us) { done=1; puts("Runtime: auto start: gave up (time limit)"); return 0; }
+    if (now>=next_press) { pulse_end=now+150000; next_press=now+gap_us; printf("Runtime: auto start: Cross (menu counter %u)\n",counter); }
+    return now<pulse_end ? BTN_CROSS : 0;
+}
 static void read_inject(void) {
     static const char *path; static int checked; static uint64_t last_check; static struct timespec mtime;
     if (!checked) { path=getenv("TLG_PAD_FILE"); checked=1; }
@@ -789,6 +920,97 @@ static void read_inject(void) {
  * "replay" in TLG_PAD_FILE (scripted tests repeat a route the player ran once). Lines: ms buttons
  * lx ly rx ry l2 r2, written when the state changes. */
 typedef struct { uint32_t ms, buttons; uint8_t axes[4], l2, r2; } PadSample;
+/* Pad timeline (with TLG_PAD_RECORD or TLG_PAD_TIMELINE): TLG_PAD_TIMELINE=<file>, else <TLG_PAD_RECORD>.timeline.txt, lists the game's
+ * scene, cutscene and fade events (tlg_lua.cpp: "mission", "demo", "fade out") and the F9 presses / the replay start, one per line:
+ * <ms since the first event> <ms since F9 or the replay start, "-" before> <event>. A headless replay reads from it when to start after
+ * the scene loads and when the cutscene ends. */
+static pthread_mutex_t timeline_mutex=PTHREAD_MUTEX_INITIALIZER;
+static FILE *timeline_file;
+static uint64_t timeline_t0, timeline_mark; /* timeline_mark: F9 or the replay start (0: none yet) */
+/* TLG_PAD_REPLAY_AFTER=<event text>@<ms>: the replay starts <ms> after the first timeline event that contains <event text> (e.g.
+ * "FA_a04_AntennaRoom_001@7974": where the player pressed F9 after the scene loaded), instead of waiting for "replay" in TLG_PAD_FILE. */
+static uint64_t replay_due; /* now_us() time the replay starts at (0: none) */
+static void replay_after(const char *event) {
+    static int done;
+    const char *want=getenv("TLG_PAD_REPLAY_AFTER");
+    const char *at=want ? strrchr(want,'@') : NULL;
+    if (done || !at) return;
+    char text[256];
+    const size_t n=(size_t)(at-want) < sizeof text-1 ? (size_t)(at-want) : sizeof text-1;
+    memcpy(text,want,n); text[n]=0;
+    if (!n || !strstr(event,text)) return;
+    done=1;
+    replay_due=now_us()+(uint64_t)strtoull(at+1,NULL,10)*1000u;
+    printf("Runtime: pad replay due %s ms after '%s'\n",at+1,event);
+}
+/* TLG_PAD_REPLAY_SYNC=<the recording's timeline file>: the replay's clock follows the recorded run. When the game logs the next event
+ * the recording logged (same text, in order; only cutscene steps and the stage's own scenes, up to 15 recorded ones may be missing), the replay clock is set to that event's recorded
+ * time, so a cutscene that starts later than in the recording does not leave the later inputs early. */
+typedef struct { uint32_t ms; char text[160]; } SyncEvent;
+static SyncEvent *sync_events; static size_t sync_count, sync_next; static int sync_loaded;
+/* the events the sync lines up on: cutscene steps and the stage's own scenes (not the helper scenes, "_Worker ..." / "... sub_...", nor the
+ * cutscene "ready" lines, which come and go with loading) */
+static int sync_wanted(const char *text) {
+    if (!strncmp(text,"mission ",8)) return text[8]!='_' && !strstr(text," sub_");
+    if (!strncmp(text,"demo ",5)) { const char *sp=strrchr(text,' '); return sp && strcmp(sp," ready"); }
+    return 0;
+}
+static void sync_load(void) {
+    sync_loaded=1;
+    const char *path=getenv("TLG_PAD_REPLAY_SYNC");
+    FILE *f=path && *path ? fopen(path,"r") : NULL;
+    if (!f) return;
+    char line[256]; size_t cap=0;
+    while (fgets(line,sizeof line,f)) {
+        unsigned long long t0, since; int used=0;
+        if (sscanf(line,"%llu %llu %n",&t0,&since,&used)!=2 || !used) continue;
+        char *text=line+used; text[strcspn(text,"\r\n")]=0;
+        if (!strncmp(text,"F9 ",3) || !strcmp(text,"replay started")) continue;
+        if (!sync_wanted(text)) continue;
+        if (sync_count==cap && !(sync_events=realloc(sync_events,(cap=cap ? cap*2 : 256)*sizeof(*sync_events)))) { sync_count=0; break; }
+        sync_events[sync_count].ms=(uint32_t)since;
+        snprintf(sync_events[sync_count].text,sizeof sync_events[sync_count].text,"%s",text);
+        ++sync_count;
+    }
+    fclose(f);
+    printf("Runtime: pad replay sync: %zu recorded events from %s\n",sync_count,path);
+}
+static void sync_event(const char *event, uint64_t t) {
+    if (!replay_start) return;
+    if (!sync_loaded) sync_load();
+    if (!sync_wanted(event)) return;
+    for (size_t j=sync_next; j<sync_count && j<sync_next+16; ++j) {
+        if (strcmp(sync_events[j].text,event)) continue;
+        const long long shift=(long long)((t-replay_start)/1000)-(long long)sync_events[j].ms;
+        replay_start=t-(uint64_t)sync_events[j].ms*1000u;
+        sync_next=j+1;
+        printf("Runtime: pad replay sync at '%s': %+lld ms\n",event,shift);
+        return;
+    }
+}
+static void timeline_write(const char *event, int mark) {
+    static int checked;
+    pthread_mutex_lock(&timeline_mutex);
+    replay_after(event);
+    sync_event(event,now_us());
+    if (!checked) {
+        checked=1;
+        const char *path=getenv("TLG_PAD_TIMELINE"), *rec=getenv("TLG_PAD_RECORD");
+        char p[1024];
+        if ((!path || !*path) && rec && *rec) { snprintf(p,sizeof p,"%s.timeline.txt",rec); path=p; }
+        if (path && *path) timeline_file=fopen(path,"w");
+        timeline_t0=now_us();
+    }
+    if (timeline_file) {
+        const uint64_t t=now_us();
+        if (mark) timeline_mark=t;
+        if (timeline_mark) fprintf(timeline_file,"%llu %llu %s\n",(unsigned long long)((t-timeline_t0)/1000),(unsigned long long)((t-timeline_mark)/1000),event);
+        else fprintf(timeline_file,"%llu - %s\n",(unsigned long long)((t-timeline_t0)/1000),event);
+        fflush(timeline_file);
+    }
+    pthread_mutex_unlock(&timeline_mutex);
+}
+void tlg_pad_timeline(const char *event) { timeline_write(event,0); }
 static FILE *record_file;
 static uint64_t record_start;
 static PadSample record_last;
@@ -797,15 +1019,20 @@ static void record_sample(const PadData *d) {
     if (!checked) { path=getenv("TLG_PAD_RECORD"); checked=1; }
     if (!path || !*path || !sdl_ready) return;
     const bool *k=SDL_GetKeyboardState(NULL);
-    const int f9=k && k[SDL_SCANCODE_F9];
+    /* Shift+F9 (owner 2026-12-01): F9 alone is the frame profiler */
+    const int f9=k && k[SDL_SCANCODE_F9] && (k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT]);
     if (f9 && !f9_was_down) {
         if (record_file) {
             fclose(record_file); record_file=NULL;
             printf("Runtime: pad recording stopped (%s)\n",path);
+            tlggpu_overlay_notice("Actions recorded",3.0f);
+            timeline_write("Shift+F9 recording stopped",0);
         } else if ((record_file=fopen(path,"w"))) {
             record_start=now_us();
             memset(&record_last,0xff,sizeof(record_last));
-            printf("Runtime: pad recording started (%s, F9 stops)\n",path);
+            printf("Runtime: pad recording started (%s, Shift+F9 stops)\n",path);
+            tlggpu_overlay_notice("Recording now (Shift+F9 stops)",3.0f);
+            timeline_write("Shift+F9 recording started",1);
         }
     }
     f9_was_down=f9;
@@ -821,6 +1048,7 @@ static void record_sample(const PadData *d) {
 }
 static PadSample *replay; static size_t replay_count, replay_next;
 static void replay_sample(PadData *d) {
+    if (!replay_armed && replay_due && now_us()>=replay_due) { replay_armed=1; replay_start=0; replay_due=0; }
     if (!replay_armed) return;
     if (!replay_start) {
         static int loaded;
@@ -838,6 +1066,7 @@ static void replay_sample(PadData *d) {
             printf("Runtime: pad replay of %zu samples from %s\n",replay_count,path ? path : "(unset)");
         }
         replay_start=now_us();
+        timeline_write("replay started",1);
         replay_next=0;
     }
     const uint32_t ms=(uint32_t)((now_us()-replay_start)/1000);
@@ -862,6 +1091,7 @@ static void sample(PadData *d) {
     read_inject();
     replay_sample(d);
     d->buttons|=injected.buttons;
+    d->buttons|=auto_start_buttons(); /* VKB */
     if (injected.buttons & BTN_L2) d->l2=255;
     if (injected.buttons & BTN_R2) d->r2=255;
     uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
@@ -879,6 +1109,11 @@ static void sample(PadData *d) {
         d->left_x=d->left_y=d->right_x=d->right_y=128;
         d->l2=d->r2=0;
         d->buttons&=BTN_OPTIONS|BTN_TOUCHPAD;
+    }
+    const float radius=game_stick_radius(); /* the hand-over (issue 351) */
+    if (radius>0.f) {
+        stick_to_game(&d->left_x,&d->left_y,radius);
+        stick_to_game(&d->right_x,&d->right_y,radius);
     }
 }
 

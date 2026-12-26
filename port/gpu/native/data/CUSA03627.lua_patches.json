@@ -1,0 +1,412 @@
+{
+ "rules": [
+  {
+   "chunk": "system_scripts_utils.lua",
+   "find": "function Tick(dt, edt)",
+   "replace": "FRAME30 = 1 F30_PREV = 1 F30_CLOCK = 0 function F30_Factor(dt, edt) local f = (edt or 0) * 30 if f > 4 then f = 4 elseif not (f > 0) then f = 1 end return f end function F30Cross(x, n) return x >= n and x - F30_PREV < n end function F30CrossNow(x, n) return x >= n and x - FRAME30 < n end function F30Every(x, n) return math.floor(x / n) ~= math.floor((x - FRAME30) / n) end function F30Tick() return math.floor(F30_CLOCK) ~= math.floor(F30_CLOCK - FRAME30) end function F30Slot() return math.floor(F30_CLOCK) end function Tick(dt, edt) F30_PREV = FRAME30 FRAME30 = F30_Factor(dt, edt) F30_CLOCK = F30_CLOCK + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_condorcommonsurface.lua",
+   "find": "work.RelaxToSleepTimer = work.RelaxToSleepTimer + 1",
+   "replace": "work.RelaxToSleepTimer = work.RelaxToSleepTimer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s08_largetower.lua",
+   "find": "work.LT_LookAroundForAricoTimer = work.LT_LookAroundForAricoTimer + 1",
+   "replace": "work.LT_LookAroundForAricoTimer = work.LT_LookAroundForAricoTimer + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s09_fallingbridge2.lua",
+   "find": "work.FB2_LookAtHeadlessTimer = work.FB2_LookAtHeadlessTimer + 1",
+   "replace": "work.FB2_LookAtHeadlessTimer = work.FB2_LookAtHeadlessTimer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s12_thenest.lua",
+   "find": "work.TN_SumKunKunTimer = work.TN_SumKunKunTimer + 1",
+   "replace": "work.TN_SumKunKunTimer = work.TN_SumKunKunTimer + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s15_secondflight.lua",
+   "find": "work.SF_LongJumpTimerThirty = work.SF_LongJumpTimerThirty + 1",
+   "replace": "work.SF_LongJumpTimerThirty = work.SF_LongJumpTimerThirty + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s99_extra.lua",
+   "find": "exDebug.intrSleepFrontTime=exDebug.intrSleepFrontTime+1",
+   "replace": "exDebug.intrSleepFrontTime=exDebug.intrSleepFrontTime + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_missionscript.lua",
+   "find": "v.wait_frame = v.wait_frame - 1",
+   "replace": "v.wait_frame = v.wait_frame - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_missionscript.lua",
+   "find": "if v.wait_frame == 0 then",
+   "replace": "if v.wait_frame <= 0 then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_missionscript.lua",
+   "find": "v.frame = v.frame - 1",
+   "replace": "v.frame = v.frame - FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_common_missionscript.lua",
+   "find": "if v.frame == 0 then",
+   "replace": "if v.frame <= 0 then",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_bgm_bgm.lua",
+   "find": "v.frame = v.frame - 1",
+   "replace": "v.frame = v.frame - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_soundsystem.lua",
+   "find": "SoundSystem_State.drawsword_soldier_delay = SoundSystem_State.drawsword_soldier_delay + 1",
+   "replace": "SoundSystem_State.drawsword_soldier_delay = SoundSystem_State.drawsword_soldier_delay + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_soundsystem.lua",
+   "find": "SoundSystem_State.tail.emitter_timer = SoundSystem_State.tail.emitter_timer + 1",
+   "replace": "SoundSystem_State.tail.emitter_timer = SoundSystem_State.tail.emitter_timer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_soundsystem.lua",
+   "find": "self.reset_bgm = self.reset_bgm + 1",
+   "replace": "self.reset_bgm = self.reset_bgm + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_asc_condor_common.lua",
+   "find": "l_ms.elapse_CCRO_frame = l_ms.elapse_CCRO_frame + 1",
+   "replace": "l_ms.elapse_CCRO_frame = l_ms.elapse_CCRO_frame + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_statemachine_sm_callbacks_sound.lua",
+   "find": "state.snd_params_elevator_01.frames = state.snd_params_elevator_01.frames + 1",
+   "replace": "state.snd_params_elevator_01.frames = state.snd_params_elevator_01.frames + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_statemachine_sm_callbacks_unique.lua",
+   "find": "state.frameCounter =   state.frameCounter + 1",
+   "replace": "state.frameCounter =   state.frameCounter + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_statemachine_sm_callbacks_unique.lua",
+   "find": "state.frameCounter % frameIntervalForVelocity  == 0",
+   "replace": "F30Every(state.frameCounter, frameIntervalForVelocity)",
+   "count": 10
+  },
+  {
+   "chunk": "game_scripts_stages_s06_fallingbridge_missionscript.lua",
+   "find": "target.animWork = target.animWork + 1",
+   "replace": "target.animWork = target.animWork + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s06_fallingbridge_missionscript.lua",
+   "find": "target.delayWork = target.delayWork + 1",
+   "replace": "target.delayWork = target.delayWork + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s11_columncorridor_missionscript.lua",
+   "find": "state.HintCountUp = state.HintCountUp + 1",
+   "replace": "state.HintCountUp = state.HintCountUp + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s11_columncorridor_missionscript.lua",
+   "find": "state.marker_timer_01_01 = state.marker_timer_01_01 - 1",
+   "replace": "state.marker_timer_01_01 = state.marker_timer_01_01 - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s11_columncorridor_missionscript.lua",
+   "find": "state.cc_TROPHY_Riding_Check = state.cc_TROPHY_Riding_Check + 1",
+   "replace": "state.cc_TROPHY_Riding_Check = state.cc_TROPHY_Riding_Check + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.FF_050_Inst_Timer = state.FF_050_Inst_Timer + 1",
+   "replace": "state.FF_050_Inst_Timer = state.FF_050_Inst_Timer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.FF_055_Inst_Timer = state.FF_055_Inst_Timer + 1",
+   "replace": "state.FF_055_Inst_Timer = state.FF_055_Inst_Timer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.ff_085_setupTime = state.ff_085_setupTime + 1",
+   "replace": "state.ff_085_setupTime = state.ff_085_setupTime + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.FF_AutoJump_Count = state.FF_AutoJump_Count + 1",
+   "replace": "state.FF_AutoJump_Count = state.FF_AutoJump_Count + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.SUB_default_Timer = state.SUB_default_Timer + 1",
+   "replace": "state.SUB_default_Timer = state.SUB_default_Timer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.tbl_bridge[i].animWaitFrame = state.tbl_bridge[i].animWaitFrame - 1",
+   "replace": "state.tbl_bridge[i].animWaitFrame = state.tbl_bridge[i].animWaitFrame - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s13_firstflight_missionscript.lua",
+   "find": "state.tbl_bridge[i].animDelayTime = state.tbl_bridge[i].animDelayTime - 1",
+   "replace": "state.tbl_bridge[i].animDelayTime = state.tbl_bridge[i].animDelayTime - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_missionscript.lua",
+   "find": "state.sub_sd_ev01_pulseTimer = state.sub_sd_ev01_pulseTimer  + 1",
+   "replace": "state.sub_sd_ev01_pulseTimer = state.sub_sd_ev01_pulseTimer + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_missionscript.lua",
+   "find": "if state.sub_sd_ev01_pulseTimer == 1 then",
+   "replace": "if F30CrossNow(state.sub_sd_ev01_pulseTimer, 1) then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_missionscript.lua",
+   "find": "state.SD_ClosingTimer = state.SD_ClosingTimer + 1",
+   "replace": "state.SD_ClosingTimer = state.SD_ClosingTimer + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_missionscript.lua",
+   "find": "state.SD_sub_sEV_pulse_waitTime = state.SD_sub_sEV_pulse_waitTime + 1",
+   "replace": "state.SD_sub_sEV_pulse_waitTime = state.SD_sub_sEV_pulse_waitTime + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_missionscript.lua",
+   "find": "state.checkTime = state.checkTime - 1",
+   "replace": "state.checkTime = state.checkTime - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_stage_common.lua",
+   "find": "pulsetime = pulsetime + 1",
+   "replace": "pulsetime = pulsetime + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_stage_common.lua",
+   "find": "if pulsetime == need_time then",
+   "replace": "if F30Cross(pulsetime, need_time) then",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_stage_common.lua",
+   "find": "elseif pulsetime == 20 then",
+   "replace": "elseif F30Cross(pulsetime, 20) then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_stage_common.lua",
+   "find": "pulseTimer = pulseTimer  + 1",
+   "replace": "pulseTimer = pulseTimer + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_stages_s16_soldiersden_stage_common.lua",
+   "find": "elseif pulseTimer == 1 then",
+   "replace": "elseif F30CrossNow(pulseTimer, 1) then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_actions_condor_staycondor.lua",
+   "find": "local dstPos = goalPos",
+   "replace": "if currentInfo.isPlayingSlideAnim then return end local dstPos = goalPos",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_actions_condor_movecost_freemovecost.lua",
+   "find": "self.finishCnt = self.finishCnt + 1",
+   "replace": "self.finishCnt = self.finishCnt + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_actions_condor_movecost_freemovecost.lua",
+   "find": "string.format( \"finish - count(%d)\", self.finishCnt )",
+   "replace": "string.format( \"finish - count(%d)\", math.floor(self.finishCnt) )",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s08_largetower.lua",
+   "find": "dt_cnt = dt_cnt + 1",
+   "replace": "dt_cnt = dt_cnt + FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s08_largetower.lua",
+   "find": "if (dt_cnt % 50) ~= 0 then return end",
+   "replace": "if not F30Every(dt_cnt, 50) then return end",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_interestacts_intactcondor.lua",
+   "find": "work.tmp < 4 ) then",
+   "replace": "work.tmp < 4 ) then work.tmp = work.tmp + FRAME30 - 1",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s11_columncorridor_missionscript.lua",
+   "find": "state.cc_TROPHY_flyaway_Flag = state.cc_TROPHY_flyaway_Flag - 1",
+   "replace": "state.cc_TROPHY_flyaway_Flag = state.cc_TROPHY_flyaway_Flag - FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s09_fallingbridge2_missionscript.lua",
+   "find": "state.reach_success_loop = state.reach_success_loop + 0.033333333333333333",
+   "replace": "state.reach_success_loop = state.reach_success_loop + 0.033333333333333333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s09_fallingbridge2_missionscript.lua",
+   "find": "state.reach_loop_R_Timer = state.reach_loop_R_Timer + 0.0333333",
+   "replace": "state.reach_loop_R_Timer = state.reach_loop_R_Timer + 0.0333333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s09_fallingbridge2_missionscript.lua",
+   "find": "state.BoyIsRidingOnCondor_Timer = state.BoyIsRidingOnCondor_Timer + 0.03333",
+   "replace": "state.BoyIsRidingOnCondor_Timer = state.BoyIsRidingOnCondor_Timer + 0.03333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s09_fallingbridge2_missionscript.lua",
+   "find": "state.timer = state.timer + 0.0333333",
+   "replace": "state.timer = state.timer + 0.0333333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s06_fallingbridge_missionscript.lua",
+   "find": "state.time_01 = state.time_01 + 0.0333333333",
+   "replace": "state.time_01 = state.time_01 + 0.0333333333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_s06_fallingbridge_missionscript.lua",
+   "find": "state.TreasureHelmet_Spawn_Delay_Timer = state.TreasureHelmet_Spawn_Delay_Timer -0.033333",
+   "replace": "state.TreasureHelmet_Spawn_Delay_Timer = state.TreasureHelmet_Spawn_Delay_Timer -0.033333 * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s17_sentineltower.lua",
+   "find": "if delta > 0.15 then",
+   "replace": "if delta > 0.15 * FRAME30 then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s17_sentineltower.lua",
+   "find": "work.ST_RodeoRelease_DownCnt = work.ST_RodeoRelease_DownCnt - (0.033*rate)",
+   "replace": "work.ST_RodeoRelease_DownCnt = work.ST_RodeoRelease_DownCnt - (0.033*rate*FRAME30)",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_statemachine_sm_callbacks_unique.lua",
+   "find": "changeAnglePerFrame    = script_param.values[3]",
+   "replace": "changeAnglePerFrame    = script_param.values[3] * FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_condorcommonactioneatable.lua",
+   "find": "newLookVec = lookVec:Lerp3(work.FaceDownWalk_TmpPos, rate)",
+   "replace": "newLookVec = lookVec:Lerp3(work.FaceDownWalk_TmpPos, rate ^ FRAME30)",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_stage_s16_soldiersden.lua",
+   "find": "work.SD_GazeCircleAngle = work.SD_GazeCircleAngle - (3/work.SD_GazeCircleHigh)*work.SD_GazeCircleDir",
+   "replace": "work.SD_GazeCircleAngle = work.SD_GazeCircleAngle - (3/work.SD_GazeCircleHigh)*work.SD_GazeCircleDir*FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_bgm_bgm.lua",
+   "find": "force_Fade = force_Fade + 1",
+   "replace": "force_Fade = force_Fade + FRAME30",
+   "count": 2
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_condorcommonphysicsevent.lua",
+   "find": "work.ChainShakeReinTimer.sum = work.ChainShakeReinTimer.sum + 0.5",
+   "replace": "if work.ChainShakeSlot == F30Slot() then work.ChainShakeReinTimer.vel = Vector.Length3(param.bodyB.velocity) return end work.ChainShakeSlot = F30Slot() work.ChainShakeReinTimer.sum = work.ChainShakeReinTimer.sum + 0.5",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_common_sound_soundsystem_state.lua",
+   "find": "SoundSystem_State.state.sound.group_emitter_list[k][ii].count = SoundSystem_State.state.sound.group_emitter_list[k][ii].count - 1",
+   "replace": "if F30Tick() then SoundSystem_State.state.sound.group_emitter_list[k][ii].count = SoundSystem_State.state.sound.group_emitter_list[k][ii].count - 1 end",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_bgm_bgm_s02_tc.lua",
+   "find": "val = val - 1",
+   "replace": "if F30Tick() then val = val - 1 end",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_stages_common_extension_bgm_bgm_s17_st.lua",
+   "find": "val = val - 1",
+   "replace": "if F30Tick() then val = val - 1 end",
+   "count": 3
+  },
+  {
+   "chunk": "game_scripts_ai2_actions_condor_freemove.lua",
+   "find": "if l_utils.GetDistanceXZ( aiPos, ai.lastPos) > 0.3 then",
+   "replace": "if l_utils.GetDistanceXZ( aiPos, ai.lastPos) > 0.3 * FRAME30 then",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_actions_condor_actionmove.lua",
+   "find": "local predictPoint = Ai2DetailPathGetPoint( info.detailPath, Ai2.Actions.Condor.ActionFreemove.kPredictTimes * zProgress )",
+   "replace": "local predictPoint = Ai2DetailPathGetPoint( info.detailPath, Ai2.Actions.Condor.ActionFreemove.kPredictTimes * zProgress * FRAME30 )",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_condorplayersoldierarmer.lua",
+   "find": "add_level = (add_level + self.add_level_previous * 9) / 10",
+   "replace": "add_level = add_level + (self.add_level_previous - add_level) * 0.9 ^ FRAME30",
+   "count": 1
+  },
+  {
+   "chunk": "game_scripts_ai2_condor_condorplayersoldierarmer.lua",
+   "find": "add_level = (add_level + self.add_level_previous * 19) / 20",
+   "replace": "add_level = add_level + (self.add_level_previous - add_level) * 0.95 ^ FRAME30",
+   "count": 1
+  }
+ ]
+}

@@ -27,6 +27,9 @@
 #include "tlg_trophy.h"
 #include "video_core/renderer_vulkan/shader_list.h"
 #include "video_core/renderer_vulkan/shader_recipe.h"
+#include "native/native_vkb.h"
+#include "native/native_vkb_aa.h"
+#include "native/native_vkb_shader_prebuild.h"
 #include "../tlggpu.h"
 #include <algorithm>
 #include <atomic>
@@ -45,10 +48,46 @@
 #include <string_view>
 #include <utility>
 
+// Set by src/probe.c once the physics world moves by the frame's exact time.
+extern "C" volatile unsigned char tlg_physics_exact = 0;
+// Set by native/native_game_time.cpp when its game step hook runs.
+extern "C" volatile unsigned char tlg_step_hook_live = 0;
+
 namespace {
 using LoadFn = int(__attribute__((sysv_abi))*)(void*, void*, const char*, uint64_t,
                                                 const char*);
 LoadFn original;
+
+// Issue 365: our look settings that scale values of the game's environment objects (the post-effect
+// object: bloom, SSAO, SSR, motion blur, vignette, sharpen, fog distance, haze fringe; the shadow
+// object: shadow distance, lite shadows) are applied at the moment the game writes those objects.
+// The game writes them in its area functions of the lights script (environment, light, cutscene
+// cut and the delayed event step, which also runs the area's own extra function); area volumes,
+// cutscenes and events all go through them. GameEdits wraps these four to call _TLGAREA, which
+// the settings chunk defines (function Area). Before, our value came back only with the next
+// settings tick (every 15 frames): for that time the game's own values were drawn, and tree
+// shadows (Deck and Low-end PC presets) jumped out and back in. Other writers (stage scripts)
+// are still caught by the tick. TLG_LEGACY_AREA_TICK=1 keeps the old way (only the tick).
+bool LegacyAreaTick() {
+    static const bool legacy = [] {
+        const char* env = std::getenv("TLG_LEGACY_AREA_TICK");
+        return env != nullptr && env[0] == '1';
+    }();
+    return legacy;
+}
+
+// The game's return values are passed on; an error of the settings is logged once, like the tick's.
+constexpr std::string_view AreaWriteWrap = R"(
+do local ls,u=loadstring or load,unpack or table.unpack
+local function A() if not _TLGAREA then return end local ok,e=pcall(_TLGAREA)
+if not ok and e~=_TLGERR then _TLGERR=e local g=ls('--TLGLOG error: '..tostring(e)) if g then g() end end end
+local function P(...) return {n=select('#',...),...} end
+local w=0
+local function W(n) local o=SetGI and SetGI[n] if type(o)=='function' then w=w+1
+SetGI[n]=function(...) local r=P(o(...)) A() return u(r,1,r.n) end end end
+W('SetEnv') W('SetLight') W('onCut') W('onEvent_Delay')
+if w~=4 then local g=ls('--TLGLOG error: area settings wrap found '..w..' of 4 game functions') if g then g() end end end
+)";
 
 constexpr std::string_view Bootstrap = R"(
 do local n,ls,run=0,loadstring or load RegisterTick(function() n=n+1 if n>=15 then n=0
@@ -803,6 +842,42 @@ end end
 )";
 
 
+// Beam slide turns (issue #120 on s14's last column, work issue 361 under s17's fans): standing on a beam, Trico's Stay
+// action (ai2/actions/condor/staycondor.lua, Stay.Main) plans the next turn and writes its path into nearSlidePath, which the
+// engine keeps locked while the previous slide animation still fades out (about 70-80 ms of game time). The plan comes a
+// fixed few frames after that slide: later than the fade at 30 FPS, inside it at 60 and above, so the path reads back as
+// (0,0,0) and the next slide pulls Trico along the beam to the world origin (s17: gone from under the fans after about
+// 5 s, never climbs to the roof; s14: warped or frozen before the jump down). The rule of the author's lua_patches.json
+// (StayCondor "local dstPos = goalPos": wait while the slide plays) at the call it guards: Stay.CalcTurnParam answers
+// "Wait" (the game's own answer while its space checks are pending) as long as the slide group, fade included, still
+// plays, so the plan is made on the first frame after it at any frame rate. No frame cap. At 30 FPS the plan mostly
+// comes after the fade already (the wait is rare there). Where the author's rule is loaded it returns first and this never runs;
+// this also covers his rule switched off (TLG_LUA_TIME=0, TLG_GAME_HOOKS=0) and game builds without his hook data.
+// The settings tick (PerRun) wraps the method again whenever a script load replaced it ("slide turn wait on"); the first wait
+// of each wrap and a wait over 600 checks (a slide that never ends) are log lines, _TLG_SLIDEWAITS / _TLG_SLIDEWAITMAX count
+// the waits and the longest one (planner calls) for checks. The caller (Stay.Main) returns on "Wait" before it reads more.
+// TLG_LEGACY_COLUMN_CAP=1: the old s14-only 30 FPS cap below instead (only when the author's rule is not loaded).
+constexpr std::string_view SlideTurnLua = R"(
+_TLG_COLARM=function()
+local S=Ai2 and Ai2.Actions and Ai2.Actions.Condor and Ai2.Actions.Condor.Stay
+if S and type(S.CalcTurnParam)=='function' and S.CalcTurnParam~=S._tlg_wait then
+  local calc,said,run,long=S.CalcTurnParam,false,0,false
+  S._tlg_wait=function(self,props,...)
+    local i=type(props)=='table' and props.currentInfo
+    if type(i)=='table' and i.isPlayingSlideAnim then
+      run=run+1
+      if not said then said=true L('slide turn waits for the slide to end') end
+      if run==600 and not long then long=true L('slide turn wait: the slide still plays after 600 checks') end
+      return 'Wait',nil,false
+    end
+    if run>0 then _TLG_SLIDEWAITS=(_TLG_SLIDEWAITS or 0)+1 _TLG_SLIDEWAITMAX=math.max(_TLG_SLIDEWAITMAX or 0,run) run=0 end
+    return calc(self,props,...)
+  end
+  S.CalcTurnParam=S._tlg_wait
+  L('slide turn wait on')
+end end
+)";
+
 // Mods > Restored trophy (tlg.ini mod_mischief): the developers' cut trophy TROPHY_Set_on_Sleeping_Trico
 // (ai2/condor/condorcommontrophy.lua, commented out with its two calls). Their own rule, run from the
 // game's own trophy tick (Ai2.TrophyScript.Tick, condorscripttick.lua): while Trico sleeps or lies
@@ -1038,25 +1113,56 @@ const TlgFun::Point* StartPoint() {
 std::atomic<bool> start_due_set{false};
 std::chrono::steady_clock::time_point start_due;
 
+// A save from before Trico's armour came off (chapter 2) keeps the fur under it hidden, and the
+// game shows it again only at that moment (s02_02). A later start point skips the moment, so the
+// same effect is connected once the target stage runs ("fun start fur" from the retarget below).
+std::atomic<bool> fur_wanted{false};
+std::atomic<bool> fur_due_set{false};
+std::chrono::steady_clock::time_point fur_due;
+
+bool PastArmour(const TlgFun::Point* p) {
+    for (const auto& q : TlgFun::Points) {
+        if (std::string_view(q.scene) == "s02_03_Care_Finished_001") return p >= &q;
+    }
+    return false;
+}
+
+std::string FurChunk() {
+    static bool done = false;
+    if (done || !fur_due_set || std::chrono::steady_clock::now() < fur_due) return {};
+    done = true;
+    return "\ndo local ok,e=pcall(function()\n"
+           "local res=Load('game/objects/chara/skin/condorA/dirty_tc_01/condorA_tc_01')\n"
+           "MS.SetDelayProc(function() local c=CharacterMngr:FindCondor('Condor')\n"
+           "if c then Connect(c.RootEntity,res) L('fun start fur on') else L('fun start fur: no Trico') end\n"
+           "MS.SetDelayProc(function() Disconnect(res) end,1) end,2) end)\n"
+           "if not ok then L('fun start fur error: '..tostring(e)) end end\n";
+}
+
 std::string StartChunk() {
     static bool done = false;
     if (done || !start_due_set || std::chrono::steady_clock::now() < start_due) return {};
     done = true;
     const TlgFun::Point* p = StartPoint();
     std::printf("Fun: start at %s %s (%s)\n", p->stage, p->area, p->scene);
+    const char* fur = PastArmour(p)
+        ? "if s0:find('^s01') or c0:find('^s02_01') or c0:find('^s02_02') then L('fun start fur') end "
+        : "";
     return std::string("\ndo L('fun start ") + p->stage + " " + p->scene + "')\n"
            "if ControllerMenu and ControllerMenu.Tick then pcall(function() UnRegisterTick(ControllerMenu.Tick) "
            "DelayExec(function() GUI_DrawText(0,0,1,1,'0x0',' ') end) end) end\n"
            "local orig=LoadCheckPoint\n"
            "LoadCheckPoint=function(...) LoadCheckPoint=orig local r=orig(...) "
+           "local s0,c0=tostring(GameFlag.Stage),tostring(GameFlag.Scene) "
            "GameFlag.Stage,GameFlag.Scene='" + p->stage + "','" + p->scene + "' "
-           "L('fun start retarget '..GameFlag.Stage..' '..GameFlag.Scene) return r end\n"
+           "L('fun start retarget '..GameFlag.Stage..' '..GameFlag.Scene..' from '..s0..' '..c0) " +
+           fur + "return r end\n"
            "local ok,e=pcall(GameMenu_AutoAsing_SelectTitleContinue)\n"
            "if not ok then L('fun start error: '..tostring(e)) end\nend\n";
 }
 
 std::string FunChunk() {
-    std::string code = StartChunk();
+    std::string code = StartChunk() + FurChunk();
     std::lock_guard lock(fun_mutex);
     return code + std::exchange(fun_queue, {}) + std::exchange(eye_pending, {}) + std::exchange(size_pending, {}) + std::exchange(cam_pending, {});
 }
@@ -1077,6 +1183,18 @@ int SubtitleShift() {
         return 0;
     const int ui_width = static_cast<int>(1080.0 * width / height + 0.5);
     return (ui_width - 1920) / 2;
+}
+
+// Taller than 16:9 with the engine-to-Vulkan backend the resolution patch makes the UI canvas 1920
+// x 1920*H/W (tlg_patches.py --tall-ui; the launcher passes the applied canvas in TLG_UI_CANVAS).
+// The subtitle layout still sits on 1080 lines from the top, so move it down by half the extra
+// height: where the normal renderer's centred 16:9 interface box puts it.
+int SubtitleDrop() {
+    const char* canvas = std::getenv("TLG_UI_CANVAS");
+    int width = 0, height = 0;
+    if (!canvas || std::sscanf(canvas, "%dx%d", &width, &height) != 2 || height <= 1080)
+        return 0;
+    return (height - 1080) / 2;
 }
 
 // Screen shape over 16:9, 1 up to 16:9: how much wider the game draws the button-hint glow.
@@ -1130,13 +1248,34 @@ void BackupBeforeTreasures() {
 
 std::string SetChunk() {
     static const int subtitle_shift = SubtitleShift();
+    static const int subtitle_drop = SubtitleDrop();
     const auto& s = TlgSettings::Get();
     if (s.mod_treasures.load()) BackupBeforeTreasures(); // before the Lua below unlocks anything
     std::string code(Prelude);
     code += TlgLab::Lua(s.wind_skip.load());
     code += DevChunk();
     code += FunChunk();
-    code += ColumnCapLua;
+    // tabnul's s14 column cap: only when the root fix is not loaded (lua_patches.json StayCondor rule, engine.db
+    // COLUMN-JUMP-120). The rules load on both renderers (native_hooks.cpp IsGameHook) unless TLG_LUA_TIME=0, or on the old
+    // renderer TLG_GAME_HOOKS=0.
+    static const bool root_fix = [] {
+        const char* lua_time = std::getenv("TLG_LUA_TIME");
+        const char* vkb = std::getenv("TLG_VKB");
+        const char* game_hooks = std::getenv("TLG_GAME_HOOKS");
+        const bool rules = lua_time == nullptr || lua_time[0] != '0';
+        const bool hooks = (vkb != nullptr && vkb[0] == '1') || game_hooks == nullptr || game_hooks[0] != '0';
+        return rules && hooks;
+    }();
+    // Beam slide turns: the wait at the turn planner (SlideTurnLua) on every build; TLG_LEGACY_COLUMN_CAP=1 the old s14 cap.
+    static const bool legacy_column_cap = [] {
+        const char* e = std::getenv("TLG_LEGACY_COLUMN_CAP");
+        return e != nullptr && e[0] == '1';
+    }();
+    if (legacy_column_cap) {
+        if (!root_fix) code += ColumnCapLua;
+    } else {
+        code += SlideTurnLua;
+    }
     code += MischiefLua;
     code += std::string("_TLGMISCHIEF=") + (s.mod_mischief.load() ? "true" : "false") +
             " _TLGTRUSTON=" + (s.trust_meter.load() != 0 ? "true" : "false") + "\n";
@@ -1146,7 +1285,8 @@ std::string SetChunk() {
             "ExitCallback:Add(function() L('exit callbacks ran') end) end\n";
     code += std::string("_TLGQA_PAD=") + (s.combo_qa.load() == TlgSettings::PadComboQa ? "true" : "false") + "\n";
     char line[1024];
-    std::snprintf(line, sizeof(line),
+    const int length = std::snprintf(line, sizeof(line),
+                  "local function Area() local pp,cs=FindObject('_default_env_pp'),FindObject('_default_env_cs')\n"
                   "Scale(pp,'bloom','bloomAmount',%d) Feature(pp,'Bloom',%d)\n"
                   "Scale(pp,'ao','saoIntensity',%d,XY) Feature(pp,'SSAO',%d)\n"
                   "Scale(pp,'ssr','ssrStrength',%d) Feature(pp,'SSR',%d)\n"
@@ -1156,16 +1296,25 @@ std::string SetChunk() {
                   "Scale(pp,'fogd','fogParam',%d,XY)\n"
                   "Scale(pp,'lvca','lightVolumeChromaticAberration',%d,X)\n"
                   "Scale(cs,'shd','splitDistances',%d,ALL,nil,%s)\n"
+                  "end Area() _TLGAREA=%s\n"
                   "Feathers(%d) Fur(%d) Fov(%d) Grass(%s) BoyWind(%d) TreeWind(%d)\n",
                   s.bloom.load(), s.bloom.load(), s.ssao.load(), s.ssao.load(), s.ssr.load(),
                   s.ssr.load(), s.motion_blur.load(), s.motion_blur.load(),
                   s.vignette.load() * 0.01, std::min(s.game_sharpen.load(), 100),
                   s.fog_distance.load(), s.haze_fringe.load(),
                   std::clamp(s.shadow_distance.load(), 10, 100),
-                  s.shadow_lite.load() ? "{-1}" : "nil", s.trico_feathers.load(),
+                  s.shadow_lite.load() ? "{-1}" : "nil", LegacyAreaTick() ? "nil" : "Area",
+                  s.trico_feathers.load(),
                   std::clamp(s.trico_fur.load(), 0, 500), s.fov.load(),
                   s.grass_smooth.load() ? "true" : "false", s.boy_wind.load(), s.tree_wind.load());
+    if (length < 0 || length >= int(sizeof(line))) {
+        std::printf("Lua: settings line cut at %zu of %d characters\n", sizeof(line) - 1, length);
+    }
     code += line;
+    // Arico Engine with its own anti-aliasing (DLAA, FSR 3.1, FSR 4, XeSS, TAA; native_vkb_aa.h): the game's own AA entry
+    // is turned off, as the engine's AA does that job (box 12-14: +3 to +4% FPS; Steam Deck profiles 12-17). It comes back
+    // when the engine's AA is off. Feature() only puts back what it took away; the default renderer is not touched.
+    if (Core::Vkb::On()) code += Core::Vkb::Aa::On() ? "Feature(pp,'AA',0)\n" : "Feature(pp,'AA',100)\n";
     code += "Drool(" + std::to_string(std::clamp(s.trico_drool.load(), 0, 2)) + ") Helmet(" +
             std::to_string(std::clamp(s.trico_helmet.load(), 0, 4)) + ") Dome()\n";
     code += std::string("Plays(") + (s.mod_plays.load() ? "true" : "false") + ") ThrowUp(" +
@@ -1179,12 +1328,13 @@ std::string SetChunk() {
             (s.mod_foxtail.load() ? "true" : "false") + ") ButtonIcons(" +
             std::to_string(s.IconMode()) + "," + std::to_string(WideFactor()) + "," +
             std::to_string(TlgKeycaps::Version()) + "," + TlgKeycaps::PadRemapLua() + ")\n";
-    if (subtitle_shift) {
-        // Re-applied every tick: SubtitleSystem:Initialize resets it to (0, -OFFSET_Y).
+    if (subtitle_shift || subtitle_drop) {
+        // Re-applied every tick: SubtitleSystem:Initialize resets it to (0, -OFFSET_Y). The second
+        // value is the offset upwards, so the drop is added to the game's -OFFSET_Y.
         std::snprintf(line, sizeof(line),
                       "if Subtitle_SetParam then Subtitle_SetParam(%d,-(SubtitleSystem and "
-                      "SubtitleSystem.OFFSET_Y or 64)) end\n",
-                      subtitle_shift);
+                      "SubtitleSystem.OFFSET_Y or 64)+%d) end\n",
+                      subtitle_shift, subtitle_drop);
         code += line;
     }
     code += "LabApply()\nend\n";
@@ -1313,6 +1463,14 @@ bool CutHints(std::string& patched, std::string_view name) {
 
 bool GameEdits(std::string& patched, std::string_view name) {
     const auto& s = TlgSettings::Get();
+    if (name == "data_trico/game/scripts/stages/common/lights/missionGI.lua") {
+        if (LegacyAreaTick()) {
+            std::printf("Lua: area look settings at the tick only (TLG_LEGACY_AREA_TICK=1)\n");
+            return false;
+        }
+        patched += AreaWriteWrap; // issue 365, see LegacyAreaTick
+        return true;
+    }
     if (s.level_select && name == "data_trico/game/scripts/startup.lua") {
         patched += QaMenu;
         return true;
@@ -1415,8 +1573,10 @@ bool GameEdits(std::string& patched, std::string_view name) {
         // shader_prebuild on: a stage load (a stage start, or a restart: continue, checkpoint)
         // begins with the time blocker; "--TLGLOADING" there waits for the background shader
         // build, except the session's first load (the title stage), so the title screen never
-        // waits and the first stage played starts with its shaders built.
-        if (Vulkan::ShaderList::Enabled()) {
+        // waits and the first stage played starts with its shaders built. The new engine's
+        // pre-build (TLG_VKB=1 with TLG_VKB_SHADER_PREBUILD on: native_vkb_shader_prebuild.h)
+        // waits at the same place.
+        if (Vulkan::ShaderList::Enabled() || Core::Vkb::Prebuild::HookWanted()) {
             static constexpr std::pair<std::string_view, std::string_view> Loads[] = {
                 {"self.timeBlocker = CreateTimeBlocker()",
                  " do local f=(loadstring or load)('--TLGLOADING start '..tostring(name))"
@@ -1542,6 +1702,53 @@ bool GameEdits(std::string& patched, std::string_view name) {
                        " if f then f() end");
         return true;
     }
+    // Collapsing bridge catch (s10, owner saw Trico grab and drop the boy once, 2026-12-08): log
+    // how far the boy's neck is from the jaw when the game decides, and every hold / release.
+    // TLG_BRIDGE_CATCH_REACH=<metres> widens the game's 1.1 m (test switch, unset = the game's).
+    static constexpr std::string_view MarkerFile = "/condorcommonmarkerevent.lua";
+    if (name.size() > MarkerFile.size() &&
+        std::equal(MarkerFile.begin(), MarkerFile.end(), name.end() - MarkerFile.size(),
+                   [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); })) {
+        const auto log = [](const std::string& text) {
+            return " do local f=(loadstring or load)('--TLGLOG grip " + text +
+                   ") if f then f() end end ";
+        };
+        const auto after = [&](std::string_view head, const std::string& code) {
+            const size_t at = patched.find(head);
+            if (at != std::string::npos) {
+                patched.insert(at + head.size(), code);
+            }
+            return at != std::string::npos;
+        };
+        bool changed = false;
+        const size_t catch_at = patched.find("function Ai2.MarkerEventHandler.Trico."
+                                             "IsPlayerInAttachMouthVolume_PI_BoyCatch(");
+        static constexpr std::string_view Reach = "if len < 1.1 then";
+        const size_t at = catch_at == std::string::npos ? catch_at : patched.find(Reach, catch_at);
+        if (at != std::string::npos) {
+            const char* env = std::getenv("TLG_BRIDGE_CATCH_REACH");
+            const float reach = env ? std::strtof(env, nullptr) : 0.0f;
+            if (reach > 1.1f && reach < 10.0f) {
+                patched.replace(at, Reach.size(),
+                                "if len < " + std::to_string(reach) + " then");
+                std::printf("Lua: bridge catch reach %.2f m (game 1.1)\n", reach);
+            }
+            patched.insert(
+                at, " local _tv=Ai2.Utils.IsInVolumeByAssetName(props,"
+                    "'EventHoldMouthPlayerVolume','Player') and true or false"
+                    " local _tk=math.floor(len*4)+(_tv and 1000 or 0)"
+                    " if _tk~=_TLG_catch_key then _TLG_catch_key=_tk" +
+                        log("catch: kid to mouth '..string.format('%.2f',len)..' m, in mouth "
+                            "volume '..tostring(_tv)") +
+                        "end ");
+            changed = true;
+        }
+        changed |= after("AttachPlayer = function( _entity, _child, _nextParent, _prevParent, "
+                         "_markerEventType, _userData )",
+                         log("boy held'"));
+        changed |= after("ReleasePlayer = function( _entity, _child )", log("boy released'"));
+        return changed;
+    }
     // Slow motion at 30 FPS (s06 tail catch, s10 collapsing bridge): _TLGSGS logs "slowmo on"
     // (speed below 1) or "slowmo off" and then sets the speed; tlg_lua_load turns that into a
     // 30 FPS cap (the credits lock switch) until the speed is back or the stage is left.
@@ -1555,17 +1762,38 @@ bool GameEdits(std::string& patched, std::string_view name) {
     // slow motion stays (it works at 30, as on PS4).
     static constexpr std::string_view SlowMotion = "MS.SetGameSpeed(0.10, 0.2)";
     // Above 30 FPS, tlg.ini slow_motion (env TLG_SLOW_MOTION wins): 0 = cap at 30 (default),
-    // 1 = skip the slow motion (the v0.5.0 behaviour).
+    // 1 = skip the slow motion (the v0.5.0 behaviour), 2 = the game's slow motion at the full
+    // frame rate, no cap (env only).
+    // Neither moment needs the cap when the slowed game takes the real frame time as its step (the
+    // step hook, every frame rate mode) and the physics moves by exactly that (both played
+    // 2026-12-08 on Unlocked), so 0 means full rate. TLG_SLOW_MOTION=0 forces the cap.
     static const char* slow_env = std::getenv("TLG_SLOW_MOTION");
     const bool skip_slow = slow_env ? std::atoi(slow_env) == 1 : s.slow_motion.load() == 1;
+    const bool full_rate = slow_env && std::atoi(slow_env) == 2;
+    const bool slow_full_rate = full_rate || (!slow_env && !skip_slow && tlg_physics_exact != 0 &&
+                                              tlg_step_hook_live != 0);
     if (name == "data_trico/game/scripts/stages/s10_Pit/missionScript.lua") {
+        // Log what ended the catch's slow motion: the boy in the mouth, or the game's 1.25 s timer.
+        static constexpr std::string_view CatchEnd = "state.f_pi_160_trico = 2";
+        const size_t end = patched.find(CatchEnd);
+        const bool logged = end != std::string::npos;
+        if (logged) {
+            patched.insert(end,
+                           "do local f=(loadstring or load)('--TLGLOG grip catch: slow motion ends,"
+                           " kid in mouth '..tostring(PI_IsPlayerInAttachMouthVolume()))"
+                           " if f then f() end end ");
+        }
         const size_t at = patched.find(SlowMotion);
         if (at == std::string::npos) {
-            return false;
+            return logged;
         }
         if (s.applied_engine_fps.load() <= 30) {
             std::printf("Lua: bridge fix off at 30 FPS (game's own slow motion)\n");
-            return false;
+            return logged;
+        }
+        if (slow_full_rate) {
+            std::printf("Lua: bridge: slow motion at the full frame rate\n");
+            return logged;
         }
         if (skip_slow) {
             patched.insert(at, "--");
@@ -1587,7 +1815,10 @@ bool GameEdits(std::string& patched, std::string_view name) {
     // missed and the game waits forever. Above 30 FPS every SetGameSpeed in this script goes
     // through _TLGSGS, which caps the frame rate at 30 while the speed is below 1 (the same
     // switch as the credits lock; the next mission scene also ends it).
-    if (s.applied_engine_fps.load() > 30 &&
+    if (slow_full_rate && name == "data_trico/game/scripts/stages/s06_FallingBridge/missionScript.lua") {
+        std::printf("Lua: tail catch: slow motion at the full frame rate\n");
+    }
+    if (!slow_full_rate && s.applied_engine_fps.load() > 30 &&
         name == "data_trico/game/scripts/stages/s06_FallingBridge/missionScript.lua") {
         if (skip_slow) {
             static constexpr std::string_view TailJump =
@@ -1617,8 +1848,11 @@ bool GameEdits(std::string& patched, std::string_view name) {
 }
 } // namespace
 
-// Set while the slow-motion 30 FPS cap runs: the unlocked mode's raw game step (#97, probe.c
-// install_slowmo_step) gives way to the game's own rounded step, as in the 30 FPS game.
+extern "C" void tlg_pad_timeline(const char* event); // src/runtime_pad.c: the pad timeline (TLG_PAD_RECORD / TLG_PAD_TIMELINE)
+
+// Set while the slow-motion 30 FPS cap runs (s06 tail catch, s10 bridge): the replaced game step
+// (native_game_time.cpp) and the physics carry (probe.c) then stand aside, so the game runs its own
+// step in whole 1/360 s units as in the 30 FPS game (tabnul 2d019e33 / 241cf1c3, public issue 131).
 extern "C" volatile unsigned char tlg_slowmo_game_step = 0;
 
 // PC Settings row in the pause menu's Options list (src/probe.c, tlg_overlay.cpp): the overlay asks
@@ -1654,6 +1888,19 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
                     put("");
                 }).detach();
             }
+        }
+        // Scripted tests (dev): a Lua test script holds the pad ("--TLGLOG pad lx=128 ly=0 triangle").
+        // Does nothing unless TLG_PAD_FILE is set.
+        if (text.starts_with("pad ")) {
+            if (const char* pf = std::getenv("TLG_PAD_FILE"); pf && *pf) {
+                if (FILE* f = std::fopen(pf, "w")) {
+                    std::fwrite(text.data() + 4, 1, text.size() - 4, f);
+                    std::fclose(f);
+                }
+            }
+        }
+        if (text.starts_with("mission ") || text.starts_with("demo ") || text.starts_with("fade out")) {
+            tlg_pad_timeline(std::string(text).c_str());
         }
         if (text.starts_with("grip ")) {
             static const auto t0 = std::chrono::steady_clock::now();
@@ -1693,6 +1940,14 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
             start_due = std::chrono::steady_clock::now() + std::chrono::seconds(1);
             start_due_set = true;
         }
+        if (text == "fun start fur") {
+            fur_wanted = true;
+        }
+        if (fur_wanted && !fur_due_set && text.starts_with("mission ") &&
+            text.substr(8).starts_with(StartPoint()->stage)) {
+            fur_due = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            fur_due_set = true;
+        }
         // Restored trophy (MischiefLua): only while the switch is on.
         if (text == "trophy mischief" && TlgSettings::Get().mod_mischief.load()) {
             const bool fresh = TlgTrophy::Unlock(TlgTrophy::Mischief);
@@ -1711,6 +1966,25 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
                                 scene.substr(space + 1).starts_with("sub_");
             if (!helper) {
                 TlgStats::SetScene(scene);
+                // Test injection (debug, 2026-11-19): TLG_LUA_INJECT=<file> runs that Lua file once, when the first scene whose name contains
+                // TLG_LUA_INJECT_SCENE (any scene when unset) is entered: lets a headless run drive a scripted event (e.g. the shield flashback).
+                if (const char* inject = std::getenv("TLG_LUA_INJECT"); inject && *inject) {
+                    static bool injected = false;
+                    const char* want = std::getenv("TLG_LUA_INJECT_SCENE");
+                    if (!injected && (!want || !*want || scene.find(want) != std::string_view::npos)) {
+                        injected = true;
+                        if (FILE* f = std::fopen(inject, "rb")) {
+                            std::string code;
+                            char buf[4096];
+                            for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) code.append(buf, n);
+                            std::fclose(f);
+                            std::printf("Fun: lua inject %s (%zu bytes) at scene %.*s\n", inject, code.size(), int(scene.size()), scene.data());
+                            FunQueue(code);
+                        } else {
+                            std::printf("Fun: lua inject %s: cannot open\n", inject);
+                        }
+                    }
+                }
                 // Tricopilot for a whole run (the launcher's benchmark): every new scene gets its
                 // own Trico and the game's own camera back, so arm the pilot again at each one.
                 // The title screen counts as a scene too, so a run that warps (TLG_START_POINT)
@@ -1730,9 +2004,12 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
                 // The credits (s18_Ending *_Ending_StaffRoll*) hitch at every cut above 30 FPS,
                 // the rate the PS4 game runs them at. The next real scene ends the lock.
                 // TLG_CREDITS_FPS=30|60|unlocked (benchmarks) wins over tlg.ini credits_fps.
+                // Old renderer only: the new engine (TLG_VKB=1) plays the credits without those
+                // hitches, so there they run unlocked unless TLG_CREDITS_FPS asks for a cap.
                 static const char* credits_env = std::getenv("TLG_CREDITS_FPS");
+                static const bool credits_vkb = [] { const char* e = std::getenv("TLG_VKB"); return e && e[0] == '1'; }();
                 const std::uint32_t credits_fps =
-                    !credits_env ? std::uint32_t(TlgSettings::Get().credits_fps.load())
+                    !credits_env ? (credits_vkb ? 0u : std::uint32_t(TlgSettings::Get().credits_fps.load()))
                     : std::strcmp(credits_env, "unlocked") == 0 ? 0u
                     : std::strcmp(credits_env, "60") == 0      ? 60u
                                                                 : 30u;
@@ -1788,6 +2065,7 @@ extern "C" __attribute__((sysv_abi)) int tlg_lua_load(void* L, void* options, co
         const std::string what{buffer + 12, size > 12 ? size - 12 : 0};
         std::printf("Shader prebuild: stage load%s%s\n", what.c_str(),
                     loads == 0 ? " (first of the session: no wait)" : "");
+        Core::Vkb::Prebuild::StageLoad(what.c_str(), loads == 0); // no-op unless the new engine's pre-build is on
         if (loads++ != 0) {
             Vulkan::ShaderRecipe::WaitImport("stage load");
         }

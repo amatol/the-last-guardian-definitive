@@ -112,6 +112,9 @@ struct Values {
     /// Lite shadows (1) or as shipped (0): the closest of the sun's four shadow layers left out
     /// (first split distance -1), as the game's own *_Lite cascade presets do; tlg_lua.cpp.
     std::atomic<int> shadow_lite{0};
+    /// Shadow timing (Arico Engine only): 0 = every shadow map every frame (default, as shipped), 1 = the far
+    /// maps redrawn less often (nearest every frame, next every 2nd, far ones every 3rd); native_render_scene.cpp.
+    std::atomic<int> shadow_stagger{0};
     /// Lab tab (menu, live; tuning tests): texture LOD bias under DLAA in quarter steps (-4 =
     /// -1.0, the DLSS guide value), anisotropic filtering forced on mipmapped textures (0 = the
     /// game's own), the half-resolution effect targets drawn at 2x (fog, particles, AO;
@@ -179,7 +182,7 @@ struct Values {
     /// End credits frame rate (tlg.ini credits_fps, env TLG_CREDITS_FPS=30|60|unlocked wins): 30, 60, 0 = unlimited.
     std::atomic<int> credits_fps{30};
     /// Slow motion above 30 FPS (s06 tail catch, s10 collapsing bridge; tlg.ini slow_motion, env
-    /// TLG_SLOW_MOTION wins): 0 = run it capped at 30 FPS (default), 1 = skip it.
+    /// TLG_SLOW_MOTION wins): 0 = keep it, at the full frame rate (default), 1 = skip it.
     std::atomic<int> slow_motion{0};
     /// Trico's drool, a feature the developers switched off before release (condorcommonslaver.lua;
     /// tlg.ini trico_drool, env TLG_TRICO_DROOL wins): 0 = off as shipped, 1 = always,
@@ -262,7 +265,11 @@ struct Values {
     /// Set by tlg_lua.cpp when the game ends a stage load; the texture cache takes it.
     std::atomic<bool> stage_loaded{false};
     // Startup: tlg_run.py turns them into patches and environment variables; "Apply and restart".
-    std::atomic<int> render_resolution{0};
+    /// Display > Resolution (issue 368): the output size picked in the menu for the next start, an
+    /// index into TlgGraphics::OutputSizes; -1 = none picked. Saved as tlg.ini resolution=WxH only
+    /// while it differs from the size this launch runs at; the launcher takes it from there at the
+    /// next start into its own setting (tlg_run.load_settings) and removes the line.
+    std::atomic<int> resolution{-1};
     std::atomic<int> engine_fps{120};
     std::atomic<bool> deferred_readback{true};
     std::atomic<bool> stale_readback{true};
@@ -274,7 +281,9 @@ struct Values {
     /// Set before an "Apply and restart"; cleared once the new launch shows the game. tlg_run.py
     /// restores the previous startup options when a launch never cleared it.
     std::atomic<bool> restart_unconfirmed{false};
-    int startup_render_resolution = 0, startup_engine_fps = 120;
+    /// The output size this launch runs at (OutputSize), an index into OutputSizes; -1 = not listed.
+    int startup_resolution = -1;
+    int startup_engine_fps = 120;
     /// The engine rate this launch really runs at (tlg_run.py's TLG_ENGINE_FPS): 60 when the frame
     /// rate patch does not apply to this game build.
     std::atomic<int> applied_engine_fps{120};
@@ -361,7 +370,7 @@ std::string TexturePackDir(int index);
 
 /// Graphics presets: the look settings (Image tab, texture rows of the Lab tab) as one set.
 /// 0 = Stock (the game as shipped), 1 = Recommended (the defaults), 2 = Low-end PC (Stock with
-/// shadows at 50% distance and Lite shadows), then the files presets/<name>.ini next to tlg.ini, sorted. The
+/// shadows at 50% distance, Lite shadows and 1024 shadow maps), then the files presets/<name>.ini next to tlg.ini, sorted. The
 /// launcher uses the same files.
 constexpr int BuiltInPresets = 3;
 std::vector<std::string> GraphicsPresetNames();
@@ -423,6 +432,8 @@ int RenderPreset();
 bool ResolutionNeedsRestart();
 /// A startup graphics option differs from the one this launch started with.
 bool GraphicsNeedRestart();
+/// A Resolution row pick that differs from the size this launch runs at (issue 368).
+bool ResolutionPending();
 /// Realistic tree shade (leaf_ambient_occlusion_pass.cpp): the material entries the shader pass treats
 /// as leaves (0: TLG_LEAF_AO=off, the pass is left out), read once at start.
 unsigned LeafAoMaterials();
@@ -455,6 +466,9 @@ void OutputSize(int& width, int& height);
 void StartupRenderSize(int& width, int& height);
 /// DLAA / FSR native AA runs: the AA row, or forced by the engine upscale mode.
 bool AaOn();
+/// The AA row's Off: no anti-aliasing at all (not the game's SMAA, no DLAA / FSR / TAA) at the native render size.
+/// Classic renderer: the game's SMAA weights are cleared (SkipGameSmaa); new engine: RenderScene's final AA takes the engine's own mode 0.
+bool NoAaChosen();
 /// The AA step (DLSS / FSR / TAA) ran and sharpened with its own RCAS: the menu's one
 /// Sharpening slider then belongs to it, and the presenter leaves CAS off (2026-11-07).
 void MarkAaSharpened(const char* sharpener);

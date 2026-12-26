@@ -7,6 +7,8 @@
 #include <mutex>
 #include <utility>
 #include <SDL3/SDL.h>
+#include "native/native_dev_keys.h" // VKB
+#include "native/native_vkb.h" // VKB
 #include "common/assert.h"
 #include "common/logging/log.h"
 #include "sdl_window.h"
@@ -100,8 +102,9 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
         const double fit = std::min({1.0, usable.w * 0.95 / width_, (usable.h - 40) * 0.95 / height_});
         if (fit < 1.0) {
             const s32 w = std::max<s32>(640, s32(width_ * fit)), h = std::max<s32>(360, s32(height_ * fit));
-            LOG_INFO(Frontend, "Window {}x{} does not fit the screen ({}x{} usable): opening at {}x{}", width_,
-                     height_, usable.w, usable.h, w, h);
+            // issue 235: borderless and fullscreen still fill the screen; this is the size of the windowed mode
+            LOG_INFO(Frontend, "Window {}x{} does not fit the screen ({}x{} usable): windowed size {}x{} (borderless and fullscreen fill the screen)",
+                     width_, height_, usable.w, usable.h, w, h);
             width_ = w;
             height_ = h;
         }
@@ -115,6 +118,13 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, const char* title) : width{width_}
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height_);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+    // VKB: TLG_HEADLESS=1 (development): the window is created hidden and cannot take the focus, so a test run draws everything (the swapchain exists, frames are
+    // presented to a window nobody sees) without a window on the desktop and without taking the keyboard. The display mode stays windowed.
+    if (const char* headless = std::getenv("TLG_HEADLESS"); headless && *headless && std::strcmp(headless, "0") != 0) {
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, false);
+        std::printf("Window: TLG_HEADLESS=1, the window is hidden\n");
+    }
     base_title = title;
     window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
@@ -300,6 +310,14 @@ void WindowSDL::MouseTest() {
 // mode. Window thread only (SDL). The swapchain follows the size events.
 void WindowSDL::ApplyDisplayMode(int mode) {
     display_mode = mode;
+    // VKB: headless (TLG_HEADLESS=1) the window stays hidden and windowed: switching to fullscreen and raising it would show it on the desktop
+    static const bool headless = [] {
+        const char* env = std::getenv("TLG_HEADLESS");
+        return env && *env && std::strcmp(env, "0") != 0;
+    }();
+    if (headless) {
+        return;
+    }
     if (mode == TlgGraphics::Windowed) {
         SDL_SetWindowFullscreen(window, false);
     } else {
@@ -397,6 +415,21 @@ bool WindowSDL::PollEvents() {
             const char* env = std::getenv("TLG_FRAME_CAPTURE_KEY");
             return env && *env == '1';
         }();
+        // VKB: our dev keys while the engine-to-Vulkan backend runs (F5-F9, F12, Print Screen; native/native_dev_keys.h). Before the menu's own handler,
+        // so their F8 / F9 / F12 do not run then; with their renderer nothing changes.
+        // tlg: with the pad recorder on (TLG_PAD_RECORD, src/runtime_pad.c) Shift+F9 starts and stops the recording (owner 2026-12-01); F9 alone stays the
+        // frame profiler.
+        static const bool pad_record = [] {
+            const char* env = std::getenv("TLG_PAD_RECORD");
+            return env && *env;
+        }();
+        if (pad_record && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.key == SDLK_F9 && (event.key.mod & SDL_KMOD_SHIFT) != 0) {
+            continue;
+        }
+        static const bool backend = Core::Vkb::On();
+        if (backend && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && Core::DevKeys::Handle(event.key.key, event.key.mod)) {
+            continue;
+        }
         if (!capture_key && event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F11 && !event.key.repeat) {
             static int full_mode = TlgGraphics::Borderless;
             auto& mode = TlgSettings::Get().display_mode;

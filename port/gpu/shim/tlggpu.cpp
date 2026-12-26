@@ -6,10 +6,12 @@
 #include "tlg_keycaps.h"
 #include "tlg_copy.h"
 #ifndef _WIN32
+#include <utility>
 #include <sys/resource.h>
 #endif
 #include "tlg_toggles.h"
 #include "tlg_freeze.h"
+#include "tlg_game_sema.h"
 #include "tlg_fun.h"
 #include <algorithm>
 #include <atomic>
@@ -26,10 +28,20 @@
 #include <SDL3/SDL.h>
 #include "../tlggpu.h"
 #include "common/elf_info.h"
+#include "common/memory_patcher.h"
 #include "common/logging/log.h"
 #include "common/rdtsc.h"
 #include "core/libraries/kernel/orbis_error.h"
 #include "core/libraries/libs.h"
+#include "native/native_timeline.h" // VKB
+#include "native/native_vkb.h" // VKB
+#include "native/native_renderdoc.h" // VKB: TLG_RENDERDOC
+#include "native/native_hooks.h" // VKB
+#include "native/native_debug_server.h" // VKB
+#include "native/native_dev_keys.h" // VKB
+#include "native/shadps4/core/guest_heap.h" // VKB
+#include "native/shadps4/core/libraries/gnmdriver/gnmdriver.h" // VKB
+#include "native/shadps4/core/libraries/videoout/video_out.h" // VKB
 #include "core/emulator_settings.h"
 #include "core/memory.h"
 #include "core/signals.h"
@@ -173,6 +185,11 @@ void MemoryManager::CopySparseMemory(VAddr source, u8* dest, u64 size) {
         CopySparseSerial(source + offset, dest + offset, std::min(Chunk, size - offset));
     });
 }
+bool MemoryManager::IsValidMapping(VAddr virtual_addr, u64 size) { // VKB
+    uintptr_t start = 0, end = 0;
+    int mapped = 0;
+    return runtime_memory_region(virtual_addr, &start, &end, &mapped) && mapped && virtual_addr >= start && virtual_addr + size <= end;
+}
 bool MemoryManager::TryWriteBacking(void* address, const void* data, u64 size) {
     TlgWriteLog::Note(reinterpret_cast<uintptr_t>(address), data, size, TlgWriteLog::Backing);
     return runtime_memory_write_backing(reinterpret_cast<uintptr_t>(address), data, size) != 0;
@@ -283,7 +300,64 @@ extern "C" void tlggpu_flush_cache(void) {
                 static_cast<long long>(ms));
 }
 
+// VKB: guest waits and signals of the runtime for the frame timeline capture (F9 frame profiler, F8 stall profiler), from the old port; the runtime
+// calls these through runtime_set_timeline_hooks (src/runtime.h), set in tlggpu_init.
+extern "C" {
+typedef struct RuntimeTimelineHooks {
+    void (*wait_begin)(void);
+    void (*wait_end)(const char* kind, const void* object, const char* name, uintptr_t caller);
+    void (*signal)(int kind, const void* object);
+} RuntimeTimelineHooks;
+void runtime_set_timeline_hooks(const RuntimeTimelineHooks* hooks);
+}
+namespace {
+thread_local u64 timeline_wait_start = 0;
+u32 TimelineWaitKind(const char* kind) {
+    if (!kind) return 6;
+    if (!std::strncmp(kind, "condition", 9)) return 1;
+    if (!std::strncmp(kind, "semaphore", 9)) return 2;
+    if (!std::strncmp(kind, "sleep", 5)) return 3;
+    if (!std::strncmp(kind, "event", 5)) return 4;
+    if (!std::strncmp(kind, "mutex", 5)) return 5;
+    return 6;
+}
+// The capture's object id. Semaphores (ids), files (descriptors) and sleeps (microseconds) give small numbers, not pointers: they get the wait kind in
+// the top byte, so a semaphore and a file of the same number keep their own name and signals (a semaphore post is kind 7, its waits kind 2).
+u64 TimelineObjectId(u32 wait_kind, const void* object) {
+    const u64 id = reinterpret_cast<u64>(object);
+    return id < (u64(1) << 32) ? id | (u64(wait_kind) << 56) : id;
+}
+void TimelineWaitBegin() {
+    timeline_wait_start = Core::FrameTimeline::capture_active.load(std::memory_order_relaxed) ? Core::FrameTimeline::Now() : 0;
+}
+void TimelineWaitEnd(const char* kind, const void* object, const char* name, uintptr_t caller) {
+    const u64 start = std::exchange(timeline_wait_start, 0);
+    if (start == 0 || !Core::FrameTimeline::capture_active.load(std::memory_order_relaxed)) {
+        return;
+    }
+    const u64 end = Core::FrameTimeline::Now();
+    if (end - start < 50'000) {
+        return;
+    }
+    const u32 wait_kind = TimelineWaitKind(kind);
+    const u64 id = TimelineObjectId(wait_kind, object);
+    Core::FrameTimeline::Record(Core::FrameTimeline::GameWait, (end - start) | (u64(wait_kind) << 56), end, id);
+    Core::FrameTimeline::Record(Core::FrameTimeline::GameWaitSite, static_cast<u64>(caller), end, id); // the stall profiler pairs this with the wait above
+    Core::FrameTimeline::CaptureNote(id, name && name[0] ? name : (kind ? kind : ""));
+}
+void TimelineSignal(int kind, const void* object) {
+    if (Core::FrameTimeline::capture_active.load(std::memory_order_relaxed)) {
+        const u64 id = TimelineObjectId(kind == 7 ? 2 : 1, object);
+        Core::FrameTimeline::Record(Core::FrameTimeline::GameSignal, static_cast<u64>(kind), Core::FrameTimeline::Now(), id);
+    }
+}
+} // namespace
+
 extern "C" int tlggpu_init(const TlgGpuConfig* config) {
+    {
+        const RuntimeTimelineHooks hooks{&TimelineWaitBegin, &TimelineWaitEnd, &TimelineSignal};
+        runtime_set_timeline_hooks(&hooks);
+    }
     TlgSettings::Load();
 #ifdef TLG_PGO_GENERATE
     StartProfileWriter();
@@ -295,6 +369,15 @@ extern "C" int tlggpu_init(const TlgGpuConfig* config) {
     if (config->user_dir) setenv("TLG_GPU_USER_DIR", config->user_dir, 0);
 #endif
     Core::Emulator::FillElfInfo(*config);
+    if (Core::Vkb::On()) {
+        // VKB: the runtime maps the game's memory from 64 GiB (runtime_memory.c USER_MIN); the backend's heap checks (native/shadps4/core/guest_heap.h) use it
+        Core::g_guest_heap = {0x1000000000ull, 0x10000000000ull, 0x1000000000ull, 0x10000000000ull};
+        Core::DevKeys::InstallHooks(); // the glitch marker's and the frame walk's screenshots, toasts and thumbnails
+    }
+    // VKB: the debug server (development; TLG_DEBUG_SERVER_PORT, JSON endpoints, native/native_debug_server.cpp)
+    if (const char* port = std::getenv("TLG_DEBUG_SERVER_PORT"); port && std::atoi(port) > 0) {
+        Core::DebugServer::Start(static_cast<u16>(std::atoi(port)));
+    }
     const std::string title = config->title ? config->title : "The Last Guardian";
     const s32 width = config->width, height = config->height;
     g_window_thread = std::thread([title, width, height] {
@@ -320,7 +403,15 @@ extern "C" int tlggpu_init(const TlgGpuConfig* config) {
         std::unique_lock lock{g_window_mutex};
         g_window_cv.wait(lock, [] { return g_window_ready; });
     }
+    VideoCore::LoadRenderDoc(); // TLG_RENDERDOC=1 (native/native_renderdoc.cpp): before either renderer makes its Vulkan instance
     Core::Loader::SymbolsResolver resolver;
+    if (Core::Vkb::On()) {
+        // VKB: the engine-to-Vulkan backend (TLG_VKB=1, merge plan M3 (4)): our Gnm and VideoOut take the game's calls and our presenter
+        // shows the backend's image; their renderer (presenter, Liverpool) is never created
+        Libraries::VkbGnmDriver::RegisterLib(&resolver);
+        Libraries::VkbVideoOut::RegisterLib(&resolver);
+        return 0;
+    }
     // GnmDriver creates the presenter that the VideoOut present thread uses.
     Libraries::GnmDriver::RegisterLib(&resolver);
     Libraries::VideoOut::RegisterLib(&resolver);
@@ -370,6 +461,25 @@ extern "C" void tlggpu_note_frame_cut(int cut) {
 extern "C" void tlggpu_set_guest_image(std::uintptr_t base, std::uint64_t size) {
     TlgFreeze::guest_size.store(size);
     TlgFreeze::guest_base.store(base);
+}
+
+extern "C" void tlggpu_install_hooks(std::uintptr_t image_base, std::uint64_t image_size) { // VKB
+    if (Core::Vkb::On()) {
+        Core::GuestHooks::InstallForEboot(image_base, image_size);
+        return;
+    }
+    // The old renderer (frame-rate-gaps.md track A): the game-logic fixes only (Lua frame-rate rules, 1/30 s environment and
+    // particle steps, held-character pull limit). TLG_GAME_HOOKS=0: none, as before.
+    const char* e = std::getenv("TLG_GAME_HOOKS");
+    if (e == nullptr || e[0] != '0') {
+        // the hook file is looked up by the game's serial: the new engine sets it in its GnmDriver start-up, which the old renderer never runs
+        MemoryPatcher::g_game_serial = std::string{Common::ElfInfo::Instance().GameSerial()};
+        Core::GuestHooks::InstallForEboot(image_base, image_size, true);
+    }
+}
+
+extern "C" void tlggpu_set_game_sema_signal(TlgGpuGameSemaSignal signal) {
+    TlgGameSema::signal.store(signal);
 }
 
 extern "C" void tlggpu_set_wait_hooks(TlgGpuWaitBegin begin, TlgGpuWaitEnd end) {
@@ -427,9 +537,8 @@ int* PS4_SYSV_ABI __Error() {
 }
 } // namespace Libraries::Kernel
 
-// RenderDoc capture hooks: not used by the port.
+// RenderDoc capture hooks: not used by the port (LoadRenderDoc is native/native_renderdoc.cpp: TLG_RENDERDOC=1).
 namespace VideoCore {
-void LoadRenderDoc() {}
 void StartCapture() {}
 void EndCapture() {}
 void TriggerCapture() {}

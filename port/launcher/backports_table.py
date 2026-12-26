@@ -112,6 +112,10 @@ MENU = [
           ("Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. "
            'A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. '
            'Off is as shipped.')),
+    _menu('Effects', 'shadow_stagger', 'bool', '0', 'Shadow timing',
+          ('Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd '
+           'frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects '
+           'by a frame. Every frame is as shipped.')),
     _menu('Effects', 'grass_smooth', 'bool', '1', 'Grass animated every frame',
           'The game moves most grass only every 4th frame. On (default) moves it every frame; off is as shipped.'),
     _menu('Effects', 'boy_wind', 'int', '100', 'Boy wind (hair + clothing)',
@@ -141,13 +145,9 @@ MENU = [
           choices=(('30', '30 (advised)'), ('60', '60'),
                    ('0', 'Unlimited'))),
     _menu('Performance', 'slow_motion', 'choice', '0', 'Slow-motion freeze fix (60 FPS / unlocked)',
-          ('Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and '
-           'can freeze the game (the boy misses the catch and nothing happens). It is the same bug that made '
-           'the PS4 60 FPS patches freeze here. The moments: the jump to Trico\'s tail (s06_FallingBridge, '
-           'mission FB_e02_Demo_003, cutscene fb_110; issues #39, #40) and the collapsing bridge (s10_Pit, '
-           'mission s10_06_Destroyed_Bridge_Gate_001, cutscene pi_160_p04_A). Advised: drop to 30 FPS '
-           'only while the slow motion plays, then back. Or skip the slow motion. At 30 FPS nothing changes.'),
-          choices=(('0', '30 FPS during slow motion (advised)'),
+          ('Two moments of the game play in slow motion: the jump to Trico\'s tail (s06_FallingBridge) and the '
+           'collapsing bridge (s10_Pit). They run at your frame rate, with no drop to 30 FPS. Or skip the slow motion.'),
+          choices=(('0', 'Keep the slow motion (advised)'),
                    ('1', 'Skip the slow motion'))),
     # Hack and fun (English only): the same text as the in-game Extras tab (tlg_fun.h DroolHelp).
     _menu('Fun', 'trico_drool', 'choice', '0', "Trico's drool",
@@ -264,6 +264,8 @@ MENU = [
           'Shows RAM used by the game and total.'),
     _menu('Overlay', 'overlay_vram', 'bool', '1', 'Overlay: VRAM',
           'Shows video memory used and available.'),
+    _menu('Overlay', 'overlay_low1', 'bool', '1', 'Overlay: 1% low',
+          'Shows the 1% low: the frame rate of the slowest 1% of the frames in the last 10 seconds.'),
     _menu('Overlay', 'overlay_scale', 'int', '100', 'Overlay font size',
           'Size of the overlay text.', lo=50, hi=300, unit='%'),
     _menu('Overlay', 'overlay_corner', 'choice', '1', 'Overlay corner',

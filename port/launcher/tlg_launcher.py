@@ -120,6 +120,17 @@ TEXT = {
     'game_tail_climb': "Trico's tail climbing fix",
     'game_tail_climb_hint': "Experimental: the boy should no longer climb in place on Trico's moving tail. Changes the game's climbing code, so it works on every graphics card. Not fully tested: letting go, shake-offs, ropes and chains may behave differently. By @YsraEstudos. On by default.",
     'flags_rdna': 'RDNA2: possible improvements',
+    'flags_deck': 'Steam Deck',
+    'deck_job_sleep': 'Workers sleep while blocked',
+    'deck_job_sleep_hint': ("The game's worker threads sleep instead of spinning while they wait for each other. "
+                            'On the Steam Deck the processor and the graphics share one power budget, so the '
+                            'graphics get more: about 14% more FPS on average there, most in fights. On a desktop PC '
+                            'it costs FPS. The Steam Deck entries in the graphics presets turn it on, together with '
+                            'Trico attachment order.'),
+    'deck_sr2_edge': 'Trico attachment order',
+    'deck_sr2_edge_hint': ("By @thearturord, thanks! Makes Trico's attachment step wait until the game has reset its "
+                           'item table, so the sleeping workers cannot change the order. Use it together with '
+                           "'Workers sleep while blocked'."),
     'rdna_memory_priority': 'Memory priority',
     'rdna_memory_priority_hint': 'Tells the graphics driver which memory matters most, so it stays on the card. May help older AMD cards (RDNA2, such as RX 6000). No gain measured on newer cards. By @YsraEstudos. Off by default.',
     'rdna_wave64': 'Wave64 shader stages',
@@ -211,6 +222,23 @@ TEXT = {
     'Fullscreen': 'Fullscreen',
     'vsync': 'VSync',
     'gpu': 'Graphics card',
+    'renderer': 'Renderer',
+    'renderer_default': 'Classic Engine (maintenance mode)',
+    'renderer_vulkan': 'Arico Engine (new)',
+    'arico_notice_title': 'Arico Engine',
+    'arico_notice': ('The game now starts with the Arico Engine, a new renderer. Your other settings stay as they were.\n\n'
+                     'If something looks wrong or runs badly, you can switch back at any time: {video} page, '
+                     '{renderer}: {default}. Please report the problem with the log, so it can be fixed.'),
+    'renderer_hint': ('Classic Engine (maintenance mode): the renderer with every graphics option, which replays the PS4\'s '
+                      'graphics work on your graphics card. It still gets fixes, but no new features.\n\nArico Engine (the default): a new engine that draws straight '
+                      'from the game\'s own render calls with its own Vulkan code, so the PS4 graphics work is never '
+                      'made and replayed, which saves processor work. It has DLAA, FSR 3.1, FSR 4, '
+                      'TAA and XeSS, frame generation, ambient occlusion and shadow timing. Not yet: HDR, sharpening, '
+                      'texture packs, shadow resolution, LOD bias, anisotropic filtering and the memory switches '
+                      '(greyed out). Restart the game to switch. The Steam Deck entries in the preset list pick it.\n\n'
+                      'The Arico Engine is the work of @thearturord. A great deal of effort went into it, with great '
+                      'results.'),
+    'renderer_disabled': 'disabled',
     'gpu_auto': 'Automatic (most video memory)',
     'monitor': 'Monitor',
     'monitor_main': 'Main display',
@@ -225,13 +253,15 @@ TEXT = {
     'resolution': 'Resolution',
     'resolution_hint': 'Rendered natively; wider than 16:9 shows more of the scene and moves the HUD out to the edges',
     'fps_30': '30 FPS (as on PS4)',
-    'deck_preset': 'Steam Deck (experimental)',
+    'deck_preset_fsr4': 'Steam Deck FSR 4 (Arico Engine)',
     'fps_60': '60 FPS',
     'fps_120': '120 FPS',
-    'fps_unlocked': 'Unlocked',
+    'fps_unlocked': 'Unlocked (up to the display)',
+    'fps_unlocked_warning': 'Warning: Unlocked breaks certain scenes. Only for testing and benchmarking.',
     'fps_hint': ('60/unlocked patch eboot 1.03 in memory. Unlocked lowers the base frame rate by about '
                  '10 FPS against 60 at the same spot; pick 60 unless your PC runs well above 60'),
     'skip_logos': 'Skip the boot logos',
+    'auto_continue': 'Auto continue (skip the title screen, load the last save)',
     'horns_built': 'The horn models are built on this PC.',
     'horns_failed': 'Could not build the horn models: {error}',
     'foxtail_built': 'The foxtail model is built on this PC.',
@@ -558,10 +588,11 @@ TEXT = {
                        'With HDR off there is only the normal picture.'),
     'shadow_scale': 'Shadow resolution',
     'shadow_game': 'Game (2048)',
+    'shadow_low': '1024 (new engine)',
     'graphics_preset': 'Graphics preset',
     'graphics_preset_hint': ('All look settings and the texture pack at once. Stock is the game as shipped; '
                              'save your own here or in the in-game menu (Insert, Image tab). Older or '
-                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance and Lite shadows; keeps your '
+                             'weaker PC: pick Low-end PC (Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps; keeps your '
                              'resolution and FPS). Steam Deck: pick Steam Deck (experimental), Low-end PC '
                              'plus 1280x800, 30 FPS, no upscaling and frame generation off: tell us how it runs.'),
     'preset_save': 'Save as preset',
@@ -581,6 +612,10 @@ TEXT = {
     'shadow_lite_hint': ("Leaves out the closest of the game's four shadow layers, as the game itself does in "
                          'some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the '
                          'camera get a little softer. Off is as shipped.'),
+    'shadow_stagger': 'Shadow timing: far shadows less often',
+    'shadow_stagger_hint': ('Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the '
+                            'next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far '
+                            'shadows can trail moving objects by a frame. Off is as shipped.'),
     'effect_fog_distance': 'Fog distance',
     'effect_fog_distance_hint': ('Where the fog starts and reaches full strength. Default 100% is as shipped; lower '
                                  'brings the fog closer.'),
@@ -769,10 +804,16 @@ def fg_modes(ini):
     return [0, 2] if ini.get('dlss_fg_supported') == '0' else [0, 1, 2]
 
 
+def fg_modes_for(settings, ini):
+    """fg_modes for the renderer picked: the same choices with both, as the in-game menu (owner 12-26: the Arico
+    Engine runs DLSS and FSR frame generation, tlg_run.backend_aa_env TLG_VKB_FG dlss / fsr)."""
+    return fg_modes(ini)
+
+
 def fg_shown(settings, ini):
     """The mode the row shows and the game runs: Off while blocked or without the card for it."""
     stored = fg_mode_of(ini)
-    return 0 if fg_blocked(settings, ini) or stored not in fg_modes(ini) else stored
+    return 0 if fg_blocked(settings, ini) or stored not in fg_modes_for(settings, ini) else stored
 
 
 def dlss_unsupported(ini):
@@ -834,7 +875,8 @@ COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
 # Graphics dialog: the in-game menu's HDR, Enhancements and Game effects, same tlg.ini keys
 # (tlg_settings.cpp). Effects: key -> (default, low, high[, unit]) in percent unless a unit is
 # given, the default as shipped (so also the PS4 value).
-SHADOW_SCALES = [1, 2, 4]
+# 0 = 1024, half the game's size: the new engine only (issue 373); the Classic renderer keeps 2048 for it
+SHADOW_SCALES = [0, 1, 2, 4]
 # tlg.ini lod_bias is in quarter steps (-12..4 = -3.00..+1.00); default -4 (-1.00), PS4 0.
 LOD_BIAS_DEFAULT = -4
 ANISO_LEVELS = [0, 2, 4, 8, 16]  # 0 = the game's own (PS4); default 16
@@ -2025,6 +2067,23 @@ class Launcher:
         self.recover_practice()
         self.root.after(100, self.pump)
         self.root.after(5000, self.music_tick)
+        self.root.after(600, self.arico_notice)
+
+    def arico_notice(self):
+        """Once per player (owner 2026-12-25): the Arico Engine is now the default renderer, and how to switch back.
+        Marked as shown before it opens, so a closed window never shows it twice. TLG_LAUNCHER_NOTICE=0: never (tests)."""
+        if self.settings.get('arico_notice_shown') or os.environ.get('TLG_LAUNCHER_NOTICE') == '0':
+            return
+        self.settings['arico_notice_shown'] = True
+        tlg_run.save_settings(self.settings)
+        if self.settings.get('renderer') != 'vulkan':
+            return
+        try:
+            messagebox.showinfo(self.t('arico_notice_title'),
+                                self.t('arico_notice', video=self.t('video'), renderer=self.t('renderer'),
+                                       default=self.t('renderer_default')), parent=self.root)
+        except tk.TclError:
+            pass
 
     def wheel(self, event):
         """The mouse wheel scrolls the scroll area under the pointer (lists and text scroll themselves)."""
@@ -2068,6 +2127,7 @@ class Launcher:
         self.sharpen_strength.set(value)
         self.sharpen_value = value
         self.sharpen_shown.configure(text=f'{value}%')
+        self.apply_renderer()
 
     def strength_moved(self, raw):
         if self.sharpen_value is None:
@@ -2081,12 +2141,102 @@ class Launcher:
             self.ini_stamp = self.ini_files_stamp()  # our own write: nothing to reload
             self.refresh_preset()
 
+    def theirs(self, *widgets):
+        """Widgets of the default renderer's own options: greyed while the Vulkan backend is the renderer
+        (merge plan M3 (7)); they come back as the backend gets each feature."""
+        self.__dict__.setdefault('their_widgets', []).extend(w for w in widgets if w is not None)
+
+    @staticmethod
+    def grid_row_of(widget):
+        """(grid container, row) of the row a widget sits in: its own grid cell, or that of the packed frame it is in."""
+        while widget is not None:
+            try:
+                info = widget.grid_info()
+            except tk.TclError:
+                return None
+            if info:
+                return widget.master, int(info['row'])
+            if not widget.winfo_manager():
+                return None
+            widget = widget.master  # packed or placed in a frame: the frame's row
+        return None
+
+    def show_disabled_labels(self, on):
+        """One 'disabled' label at the end of each row of greyed options (owner, 2026-11-16)."""
+        for label in getattr(self, 'disabled_labels', {}).values():
+            try:
+                label.destroy()
+            except tk.TclError:
+                pass
+        self.disabled_labels = {}
+        if not on:
+            return
+        for widget in getattr(self, 'their_widgets', []):
+            place = self.grid_row_of(widget)
+            if place is None or place in self.disabled_labels:
+                continue
+            master, row = place
+            # after the last column the row uses (its help mark included)
+            last = 0
+            for slave in master.grid_slaves(row=row):
+                info = slave.grid_info()
+                last = max(last, int(info['column']) + int(info.get('columnspan', 1)))
+            label = ttk.Label(master, text=self.t('renderer_disabled'), foreground=ACCENT)
+            label.grid(row=row, column=last, sticky='w', padx=(8, 0))
+            self.disabled_labels[place] = label
+
+    def apply_renderer(self):
+        """Greys the default renderer's options while the backend is picked (the rows' own rules apply otherwise)."""
+        if not tlg_run.backend_on(self.settings):
+            if getattr(self, 'disabled_labels', None):
+                self.show_disabled_labels(False)
+            return
+        alive = []
+        for widget in getattr(self, 'their_widgets', []):
+            try:
+                if not widget.winfo_exists():
+                    continue
+                widget.state(['disabled'])
+            except (tk.TclError, AttributeError):
+                continue
+            alive.append(widget)
+        self.their_widgets = alive
+        self.show_disabled_labels(True)
+
+    def renderer_changed(self):
+        """Renderer picked: their options greyed, or back under their own rules (the rows read tlg.ini again).
+        Picking the backend also sets its defaults (tlg_run.BACKEND_DEFAULTS: logos skipped)."""
+        if self.settings.get('renderer') == 'vulkan':
+            self.settings.update(tlg_run.BACKEND_DEFAULTS)
+            tlg_run.save_settings(self.settings)
+            for key, value in tlg_run.BACKEND_DEFAULTS.items():
+                box, values = getattr(self, 'combo_boxes', {}).get(key, (None, None))
+                if box is not None and value in values:
+                    box.current(values.index(value))
+                if key in self.vars:
+                    self.vars[key].set(value)
+            self.update_fg()
+            if getattr(self, 'video_state', None):
+                self.show_video_rows(*self.video_state)  # the Anti-aliasing row is the backend's own
+        if not tlg_run.backend_on(self.settings):
+            for widget in getattr(self, 'their_widgets', []):
+                try:
+                    if widget.winfo_exists():
+                        widget.state(['!disabled'])
+                except (tk.TclError, AttributeError):
+                    pass
+            self.reload_ini()
+            self.update_strength({**INI_DEFAULTS, **tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini')})
+            self.sync_log_flags()
+        self.apply_renderer()
+        self.refresh_status()
+
     def update_fg(self, ini=None):
         """The Frame generation row: greyed out and Off at a 30 FPS game rate, with the reason
         under it; the game treats it as off then and tlg.ini keeps the choice."""
         if ini is None:
             ini = tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini')
-        modes = fg_modes(ini)
+        modes = fg_modes_for(self.settings, ini)
         self.fg_box.configure(state='readonly', values=[FG_NAMES.get(mode, self.t('aa_off')) for mode in modes])
         self.fg_box.current(modes.index(fg_shown(self.settings, ini)))
         if fg_blocked(self.settings, ini):
@@ -2094,12 +2244,17 @@ class Launcher:
             self.fg_note.grid()
         else:
             self.fg_note.grid_remove()
+        self.apply_renderer()
 
     def update_aa_note(self, ini):
         # DLSS or FSR 4 stays the choice in tlg.ini; the game runs FSR 3.1 while the card lacks it.
         mode = self.video_state[1]
         notes = {'dlss': (dlss_unsupported, 'aa_no_dlss'), 'fsr4': (fsr4_unsupported, 'aa_no_fsr4'),
                  'xess': (xess_unsupported, 'aa_no_xess')}
+        if tlg_run.backend_on(self.settings):
+            # the default renderer's DLSS / FSR 4 checks say nothing about the backend; XeSS's does: both renderers use the one libxess.dll check
+            # and both write xess_supported (gpu/native/native_vkb_aa.cpp Init), and both run FSR 3.1 where XeSS cannot run
+            notes = {'xess': notes['xess']}
         if mode in notes and notes[mode][0](ini):
             self.aa_note.configure(text=self.t(notes[mode][1]))
             self.aa_note.grid()
@@ -2123,11 +2278,12 @@ class Launcher:
         choices = AA_CHOICES
         values = [value for _, value in choices]
         self.aa_box.configure(state='readonly', values=[self.t(label) for label, _ in choices])
-        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10).
+        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10), with both renderers (owner 12-26).
         free = method == METHOD_OFF
         self.aa_box.current(values.index(upscaler) if free and upscaler in values else 0)
         if not free:
             self.aa_box.configure(state='disabled')
+        self.apply_renderer()
 
     # -- window -----------------------------------------------------------------------------
     def build(self):
@@ -2248,6 +2404,8 @@ class Launcher:
                 pack.grid(row=1, column=3, padx=(6, 0), pady=(0, 6))
                 add_tooltip(pack, self.t('pack_zar_tip'))
         self.vars['texpack_dir'].trace_add('write', lambda *_: self.refresh_texture_pack())
+        self.theirs(*game.grid_slaves(row=5))  # the texture packs folder row
+        self.apply_renderer()
         audio = section(left, self.t('audio'))
         audio.grid(sticky='ew')
         self.check(audio, 0, 'native_audio')
@@ -2260,6 +2418,7 @@ class Launcher:
         self.build_game_language(lang)
         self.build_ui_language(lang, 1)
         self.check(lang, 2, 'skip_logos')
+        self.check(lang, 3, 'auto_continue')
         launcher = section(right, self.t('launcher_section'))
         launcher.grid(sticky='ew', pady=(0, 8))
         # The check box on a line of its own: next to the two buttons it ran past the column's
@@ -2506,11 +2665,14 @@ class Launcher:
         self.check(video, 2, 'show_fps')
         self.build_gpu_choice(video, 3)
         self.build_display_choice(video, 4)
-        self.combo(video, 5, 'frame_rate', tlg_run.FRAME_RATES, lambda k: self.t(f'fps_{k}'),
+        self.combo(video, 5, 'renderer', tlg_run.RENDERERS, lambda k: self.t('renderer_' + k),
+                   on_change=self.renderer_changed)
+        self.hint(video, 5, 2, 'renderer_hint')
+        self.combo(video, 7, 'frame_rate', tlg_run.FRAME_RATES, lambda k: self.t(f'fps_{k}'),
                    on_change=lambda: (self.update_fg(), self.refresh_status()))
-        self.hint(video, 5, 2, 'fps_hint')
-        self.combo(video, 7, 'resolution', tlg_run.RESOLUTIONS, tlg_run.resolution_label)
-        self.hint(video, 7, 2, 'resolution_hint')
+        self.hint(video, 7, 2, 'fps_hint')
+        self.combo(video, 8, 'resolution', tlg_run.RESOLUTIONS, tlg_run.resolution_label)
+        self.hint(video, 8, 2, 'resolution_hint')
         ini = tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini')
         # Upscale method, Upscale quality (render size, applied at start) and Anti-aliasing: tlg.ini
         # keys upscaler, dlaa and preset, the in-game menu's Image tab (restart for the render size).
@@ -2552,6 +2714,7 @@ class Launcher:
         ttk.Checkbutton(video, text='HDR', variable=self.hdr_var, command=hdr_toggled).grid(
             row=16, column=0, columnspan=2, sticky='w', pady=(6, 0))
         self.hint(video, 16, 2, 'hdr_hint')
+        # HDR stays open with the Arico Engine: it reads the same hdr setting
         self.photo_hdr_var = tk.BooleanVar(value=ini.get('photo_hdr', '1') != '0')
 
         def photo_hdr_toggled():
@@ -2561,6 +2724,12 @@ class Launcher:
         ttk.Checkbutton(video, text=self.t('photo_hdr'), variable=self.photo_hdr_var,
                         command=photo_hdr_toggled).grid(row=17, column=0, columnspan=2, sticky='w')
         self.hint(video, 17, 2, 'photo_hdr_hint')
+        # Anti-aliasing and Frame generation stay usable with the backend (DLAA / FSR 3.1 / FSR 4 / TAA / XeSS, DLSS frame generation: tlg_run.backend_aa_env).
+        # Upscale method and quality too: the backend upscales at the game's render size (as the in-game menu, work issue 188);
+        # greyed only with TLG_VKB_UPSCALE=0, the backend's switch to leave upscaling to the game's own enlarge pass.
+        self.theirs(*video.grid_slaves(row=17, column=0))
+        if os.environ.get('TLG_VKB_UPSCALE', '1') == '0':
+            self.theirs(self.method_box, self.quality_box)
         self.build_aa_filters(video, 18)
 
         memory = section(main, self.t('memory'))
@@ -2573,6 +2742,8 @@ class Launcher:
         spin.grid(row=0, column=1, sticky='w', padx=6)
         spin.bind('<FocusOut>', lambda _: self.changed())
         self.hint(memory, 0, 2, 'vram_hint')
+        self.theirs(spin)  # their texture cache budget
+        self.apply_renderer()
 
         # texture_cleanup moved to Debug > Flags (2026-11-12).
 
@@ -2609,6 +2780,8 @@ class Launcher:
                 tlg_run.save_settings(self.settings)
             box = ttk.Checkbutton(frame, text=self.t(name), variable=var, command=toggled)
             box_holder[0] = box
+            if tlg_run.their_renderer_flag(name):
+                self.theirs(box)
             box.grid(row=row, column=0, columnspan=2, sticky='w', pady=2)
             help_mark(frame, self.t(name + '_hint'), box).grid(row=row, column=2, sticky='w', padx=(4, 0))
             resets.append(lambda: (var.set(default), toggled()))
@@ -2636,6 +2809,10 @@ class Launcher:
         for name, _, _, _, default in tlg_run.DEBUG_FLAGS:
             if name.startswith('rdna_'):
                 flag_box(name, default)
+        heading('flags_deck')
+        for name, _, _, _, default in tlg_run.DEBUG_FLAGS:
+            if name.startswith('deck_'):
+                flag_box(name, default)
         # Memory test switches (issue #38; tlg.ini, apply at once), moved from Advanced (2026-11-12).
         heading('flags_memory')
         ini_now = tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini')
@@ -2649,6 +2826,7 @@ class Launcher:
                 self.ini_stamp = self.ini_files_stamp()  # our own write: nothing to reload
             box = ttk.Checkbutton(frame, text=self.t(key), variable=var, command=ini_toggled)
             box.grid(row=row, column=0, columnspan=2, sticky='w', pady=2)
+            self.theirs(box)  # their texture cache and buffer memory
             help_mark(frame, self.t(key + '_hint'), box).grid(row=row, column=2, sticky='w', padx=(4, 0))
             resets.append(lambda var=var, ini_toggled=ini_toggled, on=default == '1': (var.set(on), ini_toggled()))
             row += 1
@@ -2660,6 +2838,7 @@ class Launcher:
             if name in tlg_run.DEBUG_LOG_FLAGS:
                 var.set(tlg_run.debug_flag_on(self.settings, name))
                 box.state(['disabled'] if self.settings.get('debug_logging') else ['!disabled'])
+        self.apply_renderer()
 
     def build_logs(self):
         """Logs: the game log as it runs, and the logs folder."""
@@ -3328,6 +3507,7 @@ class Launcher:
         self.sharpen_strength = ttk.Scale(cell, from_=0, to=400, length=110, command=self.strength_moved)
         self.sharpen_strength.pack(side='left', padx=(8, 4))
         self.sharpen_shown.pack(side='left')
+        self.theirs(box, self.sharpen_strength)
         self.update_strength(ini)
 
     def build_filters(self, parent, row):
@@ -3385,6 +3565,8 @@ class Launcher:
         self.hint(parent, row + 4, 2, 'texture_pack_hint')
         ttk.Button(parent, text=self.t('texbuild_button'), command=self.open_texbuild).grid(
             row=row + 5, column=1, sticky='w', padx=6, pady=(0, 2))
+        # the preset list stays usable under the Arico Engine: the Steam Deck entries live in it
+        self.theirs(self.pack_box, *save.winfo_children())
         self.refresh_preset()
         self.refresh_texture_pack()
         self.ini_stamp = self.ini_files_stamp()
@@ -3465,7 +3647,7 @@ class Launcher:
         self.refresh_preset()
 
     def preset_label(self, index, name):
-        builtin = ('preset_stock', 'preset_recommended', 'preset_lowend', 'deck_preset')
+        builtin = ('preset_stock', 'preset_recommended', 'preset_lowend', 'deck_preset_fsr4')
         return self.t(builtin[index]) if index < len(builtin) else name
 
     def refresh_preset(self):
@@ -3485,9 +3667,11 @@ class Launcher:
         ini_path = tlg_run.USER_DIR / 'tlg.ini'
         old_ini = tlg_run.read_ini(ini_path)
         values = {**self.presets[index][1], 'game_smaa': 1}  # as the in-game menu (SetUpscaler)
-        if index == preset_share.DECK_INDEX:  # the Steam Deck entry: its resolution and frame rate too
+        old_renderer = self.settings.get('renderer', 'vulkan')
+        if index in preset_share.DECK_INDEXES:  # a Steam Deck entry: its resolution, frame rate, engine and flags too
             preset_share.remember_before_deck(self.settings, old_ini)
-            new_settings = dict(preset_share.DECK_SETTINGS)
+            preset_share.deck_flags_on(self.settings)
+            new_settings = {**preset_share.DECK_SETTINGS, **preset_share.DECK_DEFAULTS}  # full screen by default
         else:  # leaving the Deck entry puts back what it changed (issue #112)
             new_settings, leave_ini = preset_share.leave_deck(self.settings, old_ini, tlg_run.DEFAULT_SETTINGS)
             values = {**leave_ini, **values}
@@ -3496,11 +3680,20 @@ class Launcher:
         self.settings.update(new_settings)
         tlg_run.save_settings(self.settings)
         for key, value in new_settings.items():
+            if key not in self.combo_boxes:
+                continue
             box, choices = self.combo_boxes[key]
             if value in choices:
                 box.current(choices.index(value))
+        flags = self.settings.get('debug_flags') or {}
+        for name in preset_share.DECK_FLAGS:  # the Deck pair's boxes on the Debug page
+            holder = getattr(self, 'flag_boxes', {}).get(name)
+            if holder is not None:
+                holder[1].set(bool(flags.get(name)))
         if new_settings:
             self.refresh_status()
+        if self.settings.get('renderer', 'vulkan') != old_renderer:
+            self.renderer_changed()  # greys or ungreys the other renderer's rows
         self.reload_ini()
         self.refresh_preset()
 
@@ -3510,10 +3703,11 @@ class Launcher:
         current_ini = tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini')
         # Only a pick in the row itself: while it shows Off for another reason (30 FPS, no DLSS
         # frame generation on this card) tlg.ini keeps the stored choice.
-        modes = fg_modes(current_ini)
+        modes = fg_modes_for(self.settings, current_ini)
         picked = modes[self.fg_box.current()] if 0 <= self.fg_box.current() < len(modes) else 0
         if not fg_blocked(self.settings, current_ini) and picked != fg_shown(self.settings, current_ini):
             values['frame_generation'] = picked
+        # both renderers alike (owner 12-26): the Arico Engine upscales too (work issue 188)
         preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
                                         self.aa_box.current())
         # XeSS is Windows only: off Windows the pick is refused (the in-game menu greys it out;
@@ -3797,9 +3991,9 @@ class Launcher:
         scene.grid(row=0, column=1, sticky='nsew', padx=(8, 0), pady=(0, 8))
         scene.columnconfigure(1, weight=1)
         ttk.Label(scene, text=self.t('shadow_scale')).grid(row=3, column=0, sticky='w')
-        shadow = ttk.Combobox(scene, values=[self.t('shadow_game'), '4096', '8192'], state='readonly', width=14)
+        shadow = ttk.Combobox(scene, values=[self.t('shadow_low'), self.t('shadow_game'), '4096', '8192'], state='readonly', width=18)
         scale = number('shadow_scale', 1)
-        shadow.current(2 if scale >= 4 else 1 if scale >= 2 else 0)
+        shadow.current(3 if scale >= 4 else 2 if scale >= 2 else 0 if scale == 0 else 1)
         shadow.grid(row=3, column=1, sticky='w', padx=6, pady=2)
         shadow.bind('<<ComboboxSelected>>', lambda _: write({'shadow_scale': SHADOW_SCALES[shadow.current()]}))
         hint(scene, 4, 'shadow_hint', self.t('shadow_game'), self.t('shadow_game'))
@@ -3813,8 +4007,13 @@ class Launcher:
                         command=lambda: write({'shadow_lite': int(lite.get())})).grid(
             row=7, column=0, columnspan=4, sticky='w')
         hint(scene, 8, 'shadow_lite_hint', on_off(False), on_off(False))
+        stagger = tk.BooleanVar(value=number('shadow_stagger', 0) != 0)
+        ttk.Checkbutton(scene, text=self.t('shadow_stagger'), variable=stagger,
+                        command=lambda: write({'shadow_stagger': int(stagger.get())})).grid(
+            row=9, column=0, columnspan=4, sticky='w')
+        hint(scene, 10, 'shadow_stagger_hint', on_off(False), on_off(False))
         # Textures (the in-game menu's Image tab): LOD bias, anisotropic filtering.
-        row = 9
+        row = 11
         ttk.Separator(scene).grid(row=row, column=0, columnspan=5, sticky='ew', pady=(8, 4))
         ttk.Label(scene, text=self.t('textures'), foreground=MUTED).grid(row=row + 1, column=0, columnspan=4, sticky='w')
         bias_text = lambda quarters: f'{quarters * 0.25:+.2f}'
@@ -3846,6 +4045,8 @@ class Launcher:
         aniso.grid(row=row + 4, column=1, sticky='w', padx=6, pady=2)
         aniso.bind('<<ComboboxSelected>>', lambda _: write({'aniso': ANISO_LEVELS[aniso.current()]}))
         hint(scene, row + 5, 'aniso_hint', '16x', aniso_labels[0])
+        self.theirs(shadow, bias_slider, aniso, *buttons.winfo_children())
+        self.apply_renderer()
 
         # The game's effects, in two columns below.
         effects = section(frame, self.t('effects'))
@@ -3889,8 +4090,9 @@ class Launcher:
             shadow.current(0)
             grass.set(True)
             lite.set(False)
+            stagger.set(False)
             aniso.current(len(ANISO_LEVELS) - 1)
-            write({'shadow_scale': 1, 'grass_smooth': 1, 'shadow_lite': 0, 'aniso': 16, 'texture_pack': 'off'})
+            write({'shadow_scale': 1, 'grass_smooth': 1, 'shadow_lite': 0, 'shadow_stagger': 0, 'aniso': 16, 'texture_pack': 'off'})
             self.refresh_texture_pack()
             bias_slider.set(LOD_BIAS_DEFAULT)
             bias_moved(LOD_BIAS_DEFAULT)
@@ -3942,6 +4144,7 @@ class Launcher:
         current = str(self.settings.get('gpu_readbacks', '2'))
         mode.current(modes.index(current) if current in modes else 0)
         mode.grid(row=row, column=1, sticky='w', padx=6)
+        self.theirs(mode)
 
         def mode_picked():
             self.settings['gpu_readbacks'] = modes[mode.current()]
@@ -3959,8 +4162,9 @@ class Launcher:
             def toggled(item=item, var=var, default=default):
                 save(item.key, var.get(), default)
 
-            ttk.Checkbutton(parent, text=item.name, variable=var, command=toggled).grid(
-                row=row, column=0, columnspan=2, sticky='w')
+            readback_box = ttk.Checkbutton(parent, text=item.name, variable=var, command=toggled)
+            readback_box.grid(row=row, column=0, columnspan=2, sticky='w')
+            self.theirs(readback_box)
             note(parent, row, item.what, self.t('mark_on' if default else 'mark_off'),
                  backports_table.READBACK_WHY[item.id])
             resets.append(lambda var=var, default=default, toggled=toggled: (var.set(default), toggled()))
@@ -3973,6 +4177,8 @@ class Launcher:
         chosen = tlg_run.read_ini(tlg_run.USER_DIR / 'tlg.ini').get('readback_batch', batch.default)
         size.current(sizes.index(chosen) if chosen in sizes else sizes.index(batch.default))
         size.grid(row=row, column=1, sticky='w', padx=6)
+        self.theirs(size)
+        self.apply_renderer()
 
         def size_picked():
             tlg_run.USER_DIR.mkdir(parents=True, exist_ok=True)

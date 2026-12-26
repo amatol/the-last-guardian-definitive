@@ -24,6 +24,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <asm/prctl.h>
+#include <link.h>
 #endif
 #define ERR(n) ((int32_t)(UINT32_C(0x80020000)|(n)))
 #define ATTR_MAGIC UINT32_C(0x41545452)
@@ -91,6 +92,9 @@ static void set_gs(void *base) {
 }
 #define tls_block_alloc(size) _aligned_malloc(size,64)
 #else
+/* Linux: the GS base is the guest TCB itself and its first word holds its own address (attach: tcb_self),
+ * so the TCB is gs:[0], as the game reads it. Asked by the GPU library (GuestTcb). */
+uint32_t runtime_thread_tcb_offset(void) { return 0; }
 static void set_gs(void *base) {
     if (syscall(SYS_arch_prctl,ARCH_SET_GS,(unsigned long)base)) { perror("STOP: arch_prctl(ARCH_SET_GS)"); exit(21); }
 }
@@ -185,6 +189,8 @@ void runtime_thread_attach_host(const char *name) {
     GuestThread *t=runtime_thread_current();
     snprintf(t->name,sizeof(t->name),"%s",name ? name : "host");
 }
+/* K8 test (runtime_sema.c): the calling thread's guest name, "" when it has no guest record (never creates one) */
+const char *runtime_thread_current_name(void) { return current ? current->name : ""; }
 void runtime_thread_attach_main(void) {
     GuestThread *t=runtime_thread_current();
     snprintf(t->name,sizeof(t->name),"main");
@@ -304,10 +310,14 @@ static void copy_wait_name(char *out,size_t size,const char *name) {
     memcpy(out+3,name+n-(size-4),size-4);
     out[size-1]=0;
 }
+/* VKB: the frame timeline's guest waits (runtime.h RuntimeTimelineHooks): the outermost blocking call of a thread is one wait. */
+RuntimeTimelineHooks runtime_timeline;
+void runtime_set_timeline_hooks(const RuntimeTimelineHooks *hooks) { runtime_timeline=*hooks; }
 void runtime_wait_slot_begin(RuntimeWait *w,const char *kind,const void *object,const char *name,
                              const void *const *owner,uintptr_t frame,uint64_t now_ms) {
     if (!w) return;
     unsigned depth=w->depth++;
+    if (!depth && runtime_timeline.wait_begin) runtime_timeline.wait_begin();
     /* The outermost wait is the time the thread is blocked (nested waits happen inside it). */
     if (!depth && wait_stats()) { w->wait_start_ns=wait_now_ns(); ++w->wait_count; }
     if (depth>=RUNTIME_WAIT_LEVELS) return;
@@ -321,6 +331,11 @@ void runtime_wait_slot_begin(RuntimeWait *w,const char *kind,const void *object,
 void runtime_wait_slot_end(RuntimeWait *w) {
     if (!w || !w->depth) return;
     unsigned depth=--w->depth;
+    if (!depth && w->level[0].kind && runtime_timeline.wait_end) {
+        /* the guest call site of the blocking import ([frame+8], see RuntimeWaitLevel); 0 for waits without a guest frame */
+        uintptr_t frame=w->level[0].frame;
+        runtime_timeline.wait_end(w->level[0].kind,w->level[0].object,w->level[0].name,frame ? ((const uintptr_t *)frame)[1] : 0);
+    }
     if (!depth && w->wait_start_ns) { /* wait_start_ns is set only for a counted begin */
         uint64_t spent=wait_now_ns()-w->wait_start_ns;
         w->wait_start_ns=0;
@@ -350,6 +365,18 @@ int runtime_wait_copy(const RuntimeWait *from,RuntimeWait *to) {
     }
     memset(to,0,sizeof(*to));
     return 0;
+}
+size_t runtime_thread_names(uint64_t *os_tids,char (*names)[32],size_t max) {
+    size_t n=0;
+    pthread_mutex_lock(&lock);
+    for (GuestThread *t=threads;t && n<max;t=t->next) {
+        if (!t->os_tid) continue;
+        os_tids[n]=t->os_tid;
+        memcpy(names[n],t->name,sizeof(names[n])); names[n][sizeof(names[n])-1]=0;
+        ++n;
+    }
+    pthread_mutex_unlock(&lock);
+    return n;
 }
 size_t runtime_thread_snapshot(RuntimeThreadInfo *out,size_t max) {
     size_t n=0;
@@ -507,6 +534,28 @@ static ABI int32_t attr_set_guard(ThreadAttr **slot,uint64_t size) {
     a->guard=size; return 0;
 }
 
+#ifndef _WIN32
+/* glibc puts a new thread's descriptor and the static TLS of every library loaded at start at the top of
+ * the stack it is handed (pthread_attr_setstack), so that part is not stack. The GPU library alone holds
+ * about 270 KB of thread_local data: counted inside STACK_MARGIN it left sndx_out_thread ~50 KB, and its
+ * 64 KB audio output frame ran into the mapping below. The TLS is added on top of the margin instead. */
+static int add_tls(struct dl_phdr_info *info,size_t size,void *data) {
+    (void)size;
+    for (int i=0;i<info->dlpi_phnum;++i) if (info->dlpi_phdr[i].p_type==PT_TLS) {
+        size_t align=info->dlpi_phdr[i].p_align ? info->dlpi_phdr[i].p_align : 1;
+        *(size_t *)data+=(info->dlpi_phdr[i].p_memsz+align-1)/align*align;
+    }
+    return 0;
+}
+static size_t tls_bytes;
+/* + 16 KB for the descriptor, glibc's static TLS surplus and alignment; whole pages. */
+static void count_tls(void) { dl_iterate_phdr(add_tls,&tls_bytes); tls_bytes=(tls_bytes+16*1024+4095)&~(size_t)4095; }
+static size_t static_tls_bytes(void) {
+    static pthread_once_t once=PTHREAD_ONCE_INIT;
+    pthread_once(&once,count_tls);
+    return tls_bytes;
+}
+#endif
 /* Linux thread names hold 15 characters; longer ones would be rejected. */
 static void set_host_name(const char *name) {
     char host[16]={0};
@@ -559,6 +608,7 @@ static int32_t create(GuestThread **out,ThreadAttr **attr_slot,GuestEntry entry,
      * guest code has no stack probes and would step over the guard page. */
     pthread_attr_setstacksize(&host,stack_bytes);
 #else
+    stack_bytes+=static_tls_bytes();
     void *stack_memory=runtime_low_map(stack_bytes,PROT_READ|PROT_WRITE);
     if (stack_memory) pthread_attr_setstack(&host,stack_memory,stack_bytes);
     else pthread_attr_setstacksize(&host,stack_bytes);

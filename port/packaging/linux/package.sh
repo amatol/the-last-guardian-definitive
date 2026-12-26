@@ -13,7 +13,8 @@ python=${PYTHON:-python3}
 if [[ ! -x out/pyenv/bin/python ]]; then
     "$python" -m venv out/pyenv
 fi
-out/pyenv/bin/python -m pip install -q --disable-pip-version-check pyinstaller==6.22.3 iced-x86==1.21.0
+out/pyenv/bin/python -m pip install -q --disable-pip-version-check pyinstaller==6.22.3 iced-x86==1.21.0 \
+    Pillow   # the Tk launcher's home picture and window icon
 # The scripts run inside the executable (--script): the standard modules they import come along,
 # and iced-x86 for scripts/isa_rewrite.py (CPUs without MOVBE/BMI1/LZCNT/SSE4A).
 hidden=()
@@ -21,7 +22,8 @@ for module in argparse base64 collections hashlib json re shutil struct tempfile
               urllib.request runpy multiprocessing iced_x86; do
     hidden+=("$module")
 done
-# packaging/launcher.spec freezes the launcher into one folder.
+# packaging/launcher.spec freezes the launcher into one folder. The QML launcher (launcher-qml)
+# is not packaged (owner 2026-12-26).
 TLG_SPEC_NAME=$PORT_NAME TLG_SPEC_ROOT=$PWD TLG_SPEC_TK=$PORT_LAUNCHER \
 TLG_SPEC_HIDDEN="${hidden[*]}" \
     out/pyenv/bin/python -m PyInstaller --noconfirm --clean --log-level WARN \
@@ -54,11 +56,13 @@ if [[ -f out/libtlg_dlss.so && -f out/NVIDIA-DLSS-LICENSE.txt ]] && compgen -G '
     strip -o "$dest/out/libtlg_dlss.so" out/libtlg_dlss.so
     cp out/libnvidia-ngx-dlss.so.* out/libnvidia-ngx-dlssg.so.* out/NVIDIA-DLSS-LICENSE.txt "$dest/out/"
     echo "Packaged DLSS: libtlg_dlss.so, $(cd out && echo libnvidia-ngx-dlss.so.*)"
-elif [[ -n ${TLG_REQUIRE_DLSS:-} ]]; then
-    echo 'TLG_REQUIRE_DLSS is set but the DLSS bridge is missing from out/: run build_dlss.sh' >&2
+elif [[ ${TLG_REQUIRE_DLSS:-1} != 0 ]]; then
+    # A build without DLSS quietly falls back to FSR, so a missing bridge stops packaging unless
+    # TLG_REQUIRE_DLSS=0 asks for a build without it.
+    echo 'The DLSS bridge is missing from out/: run build_dlss.sh (or set TLG_REQUIRE_DLSS=0 to package without DLAA)' >&2
     exit 1
 else
-    echo 'No DLSS bridge in out/ (build_dlss.sh not run): packaging without DLAA'
+    echo 'TLG_REQUIRE_DLSS=0: packaging without DLAA'
 fi
 # FSR 4 native AA: the open FSR 4 v07 model (MIT; AMD FidelityFX SDK source, assets built by
 # @FireBurn's Q2RTX, run by his UniversalScalers-Vulkan; packaging after @FelipePrado0's SpartanPort).

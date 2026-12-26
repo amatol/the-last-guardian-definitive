@@ -26,7 +26,8 @@ export USERPROFILE=${USERPROFILE:-$(cygpath -w "/c/Users/$(id -un)")}
 if [[ ! -x out/pyenv/Scripts/python.exe ]]; then
     "$python" -m venv out/pyenv
 fi
-out/pyenv/Scripts/python.exe -m pip install -q --disable-pip-version-check pyinstaller==6.22.3 iced-x86==1.21.0
+out/pyenv/Scripts/python.exe -m pip install -q --disable-pip-version-check pyinstaller==6.22.3 iced-x86==1.21.0 \
+    Pillow   # the Tk launcher's home picture and window icon
 hidden=()
 for module in argparse base64 collections hashlib json re shutil struct tempfile xml.etree.ElementTree \
               urllib.request runpy multiprocessing ctypes.wintypes msvcrt iced_x86; do
@@ -34,6 +35,7 @@ for module in argparse base64 collections hashlib json re shutil struct tempfile
 done
 # One folder with the launcher; native Windows paths go to the spec in the
 # environment (it joins them with pathlib), the icon is the same .ico as before.
+# The QML launcher (launcher-qml) is not packaged (owner 2026-12-26).
 TLG_SPEC_NAME=$PORT_NAME TLG_SPEC_ROOT=$(cygpath -w "$PWD") TLG_SPEC_ICON=$(cygpath -w "$PWD/launcher/$PORT_ICON.ico") \
 TLG_SPEC_TK=$PORT_LAUNCHER TLG_SPEC_HIDDEN="${hidden[*]}" \
     out/pyenv/Scripts/python.exe -m PyInstaller --noconfirm --clean --log-level WARN \
@@ -76,11 +78,13 @@ echo "Packaged $(find "$dest/out" -maxdepth 1 -iname '*.dll' | wc -l) DLLs from 
 if [[ -f out/tlg_dlss.dll && -f out/nvngx_dlss.dll && -f out/NVIDIA-DLSS-LICENSE.txt ]]; then
     cp out/tlg_dlss.dll out/nvngx_dlss.dll out/nvngx_dlssg.dll out/NVIDIA-DLSS-LICENSE.txt "$dest/out/"
     echo "Packaged DLSS: tlg_dlss.dll, nvngx_dlss.dll, nvngx_dlssg.dll"
-elif [[ -n ${TLG_REQUIRE_DLSS:-} ]]; then
-    echo 'TLG_REQUIRE_DLSS is set but out/tlg_dlss.dll or out/nvngx_dlss.dll is missing: run build_dlss.sh' >&2
+elif [[ ${TLG_REQUIRE_DLSS:-1} != 0 ]]; then
+    # A build without DLSS quietly falls back to FSR, so a missing bridge stops packaging unless
+    # TLG_REQUIRE_DLSS=0 asks for a build without it.
+    echo 'out/tlg_dlss.dll or out/nvngx_dlss.dll is missing: run build_dlss.sh (or set TLG_REQUIRE_DLSS=0 to package without DLAA)' >&2
     exit 1
 else
-    echo 'No DLSS bridge in out/ (build_dlss.sh not run): packaging without DLAA'
+    echo 'TLG_REQUIRE_DLSS=0: packaging without DLAA'
 fi
 # XeSS (issue #62, Windows only): Intel's unmodified libxess.dll from the pinned SDK release, with
 # Intel's license. Without it the XeSS choices are greyed out and the game runs FSR 3.1.

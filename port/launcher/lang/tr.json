@@ -149,7 +149,6 @@
     "launcher.resolution": "Çözünürlük",
     "launcher.resolution_hint": "Yerel olarak işlenir; 16:9'dan geniş olanlar sahnenin daha fazlasını gösterir ve HUD'u kenarlara taşır",
     "launcher.fps_30": "30 FPS (PS4'teki gibi)",
-    "launcher.deck_preset": "Steam Deck (deneysel)",
     "launcher.fps_60": "60 FPS",
     "launcher.fps_unlocked": "Sınırsız",
     "launcher.fps_hint": "60/sınırsız, eboot 1.03'ü bellekte yamalar. Sınırsız, aynı noktada 60'a göre temel kare hızını yaklaşık 10 FPS düşürür; bilgisayarınız 60'ın çok üstünde çalışmıyorsa 60'ı seçin",
@@ -577,7 +576,20 @@
     "launcher.disc_check_done": "Disk denetimi günlük klasörüne {file} olarak kaydedildi. Bu dosyayı veya kopyalanan metni geliştiricilere gönderin.",
     "launcher.disc_check_copy": "Kopyala",
     "launcher.disc_check_copied": "Kopyalandı: GitHub sorununuza veya mesajınıza yapıştırın.",
-    "launcher.disc_check_open": "Dosyayı aç"
+    "launcher.disc_check_open": "Dosyayı aç",
+    "launcher.deck_preset_fsr4": "Steam Deck FSR 4 (Arico Engine)",
+    "launcher.shadow_stagger": "Gölge zamanlaması: uzak gölgeler daha seyrek",
+    "launcher.shadow_stagger_hint": "Yalnızca Arico Engine. Uzak gölge haritalarını daha seyrek yeniden çizer: en yakını her karede, sonraki her 2. karede, uzaklar her 3. karede. Steam Deck'te birkaç FPS fazla; uzak gölgeler hareketli nesnelerin bir kare gerisinde kalabilir. Kapalı, oyunun orijinal hâlidir.",
+    "launcher.flags_deck": "Steam Deck",
+    "launcher.deck_job_sleep": "İşçiler beklerken uyusun",
+    "launcher.deck_job_sleep_hint": "Oyunun işçi iş parçacıkları birbirini beklerken boşta dönmek yerine uyur. Steam Deck'te işlemci ve grafik tek bir güç bütçesini paylaşır, bu yüzden grafiğe daha çok kalır: orada ortalama yaklaşık %14 daha fazla FPS, en çok dövüşlerde. Masaüstü PC'de FPS'e mal olur. Grafik ön ayarlarındaki Steam Deck girdileri bunu \"Trico bağlama sırası\" ile birlikte açar.",
+    "launcher.deck_sr2_edge": "Trico bağlama sırası",
+    "launcher.deck_sr2_edge_hint": "@thearturord'dan, teşekkürler! Trico'nun bağlama adımını oyun nesne tablosunu sıfırlayana kadar bekletir, böylece uyuyan işçiler sırayı değiştiremez. \"İşçiler beklerken uyusun\" ile birlikte kullanın.",
+    "launcher.renderer_default": "Klasik motor (bakım modu)",
+    "launcher.renderer_vulkan": "Arico Engine (yeni)",
+    "launcher.arico_notice_title": "Arico Engine",
+    "launcher.arico_notice": "Oyun artık yeni bir oluşturucu olan Arico Engine ile başlıyor. Diğer ayarlarınız olduğu gibi kalır.\n\nBir şey yanlış görünürse veya kötü çalışırsa istediğiniz zaman geri dönebilirsiniz: {video} sayfası, {renderer}: {default}. Düzeltilebilmesi için sorunu günlükle birlikte bildirin.",
+    "launcher.renderer_hint": "Klasik motor (bakım modu): tüm grafik seçeneklerine sahip, PS4'ün grafik işini ekran kartınızda yeniden oynatan oluşturucu. Düzeltmeler almaya devam eder, ancak yeni özellik almaz.\n\nArico Engine (varsayılan): oyunun kendi çizim çağrılarından kendi Vulkan koduyla doğrudan çizen yeni bir motor. PS4 grafik işi hiç üretilmez ve yeniden oynatılmaz, bu da işlemci işinden tasarruf sağlar. DLAA, FSR 3.1, FSR 4, TAA ve XeSS, kare üretimi, ortam perdeleme ve gölge zamanlaması vardır. Henüz yok: HDR, keskinleştirme, doku paketleri, gölge çözünürlüğü, LOD sapması, anizotropik filtreleme ve bellek anahtarları (gri). Geçiş için oyunu yeniden başlatın. Ön ayar listesindeki Steam Deck girdileri bunu seçer.\n\nArico Engine, @thearturord'un eseridir. Çok büyük emek harcandı ve sonuçlar harika."
   },
   "items": {
     "menu:sharpen": {
@@ -734,9 +746,9 @@
     },
     "menu:slow_motion": {
       "name": "Ağır çekim donma düzeltmesi (60 FPS / sınırsız)",
-      "what": "Oyunun 60 FPS ve sınırsızda bilinen bir hatasını düzeltir: iki ağır çekim anı kesikleşir ve oyunu dondurabilir (çocuk yakalamayı kaçırır ve hiçbir şey olmaz). PS4 60 FPS yamalarının burada donmasına yol açan hatanın aynısıdır. Anlar: Trico'nun kuyruğuna atlayış (s06_FallingBridge, görev FB_e02_Demo_003, ara sahne fb_110; sorun #39, #40) ve çöken köprü (s10_Pit, görev s10_06_Destroyed_Bridge_Gate_001, ara sahne pi_160_p04_A). Önerilen: yalnızca ağır çekim oynarken 30 FPS'ye düş, sonra geri dön. Ya da ağır çekimi atla. 30 FPS'de hiçbir şey değişmez.",
+      "what": "Oyunun iki anı ağır çekimde oynar: Trico'nun kuyruğuna atlayış (s06_FallingBridge) ve çöken köprü (s10_Pit). 30 FPS'ye düşmeden kendi kare hızınızda çalışırlar. İsterseniz ağır çekimi atlayın.",
       "choices": {
-        "0": "Ağır çekimde 30 FPS (önerilen)",
+        "0": "Ağır çekimi koru (önerilir)",
         "1": "Ağır çekimi atla"
       }
     },
@@ -1132,10 +1144,10 @@
     "64 MB (not recommended)": "64 MB (önerilmez)",
     "GPU readback batch": "GPU geri okuma toplu işi",
     "When the game reads GPU-written memory, also copy back the other GPU-written data around it. Off is fastest (2-5 FPS more in tests); 64 MB is not recommended.": "Oyun GPU tarafından yazılan belleği okuduğunda, çevresindeki diğer GPU verilerini de geri kopyalar. Kapalı en hızlısıdır (testlerde 2-5 FPS daha fazla); 64 MB önerilmez.",
-    "30 FPS during slow motion (advised)": "Ağır çekimde 30 FPS (önerilen)",
+    "Keep the slow motion (advised)": "Ağır çekimi koru (önerilir)",
     "Skip the slow motion": "Ağır çekimi atla",
     "Slow-motion freeze fix (60 FPS / unlocked)": "Ağır çekim donma düzeltmesi (60 FPS / sınırsız)",
-    "Fixes a known bug of the game at 60 FPS and unlocked: two slow-motion moments turn choppy and can freeze the game. The same bug made the PS4 60 FPS patches freeze here. The moments: the jump to Trico's tail (s06_FallingBridge, cutscene fb_110) and the collapsing bridge (s10_Pit). Issues #39 and #40. At 30 FPS nothing changes. Applies when the scene starts.": "Oyunun 60 FPS ve sınırsızda bilinen bir hatasını düzeltir: iki ağır çekim anı kesikleşir ve oyunu dondurabilir. PS4 60 FPS yamalarının burada donmasına aynı hata yol açtı. Anlar: Trico'nun kuyruğuna atlayış (s06_FallingBridge, ara sahne fb_110) ve çöken köprü (s10_Pit). Sorun #39 ve #40. 30 FPS'de hiçbir şey değişmez. Sahne başladığında uygulanır.",
+    "Two moments play in slow motion: the jump to Trico's tail (s06_FallingBridge) and the collapsing bridge (s10_Pit). Applies when the scene starts.": "İki an ağır çekimde oynar: Trico'nun kuyruğuna atlayış (s06_FallingBridge) ve çöken köprü (s10_Pit). Sahne başladığında uygulanır.",
     "Texture cleanup after loads": "Yüklemelerden sonra doku temizliği",
     "After each stage or checkpoint load, frees the textures of earlier stages that the new one does not use. Without it they stay in video memory until it runs short. In one test it kept 69 FPS where the game had dropped to 57 after 28 loads, but in a longer test the game still got slower over many loads (issue #20), so it is off by default for now. Off is the emulator's original behaviour.": "Her bölüm veya kontrol noktası yüklemesinden sonra, önceki bölümlerin yenisinde kullanılmayan dokularını serbest bırakır. Bu olmadan, video belleği azalana kadar orada kalırlar. Bir testte, oyunun 28 yüklemeden sonra 57'ye düştüğü yerde 69 FPS'yi korudu, ama daha uzun bir testte oyun birçok yüklemeden sonra yine yavaşladı (sorun #20), bu yüzden şimdilik varsayılan olarak kapalı. Kapalı, emülatörün orijinal davranışıdır.",
     "Keep GPU-only textures": "Yalnızca GPU'daki dokuları koru",
@@ -1362,7 +1374,7 @@
     "Lite shadows": "Hafif gölgeler",
     "On (lighter)": "Açık (daha hafif)",
     "Leaves out the closest of the game's four shadow layers, as the game itself does in some areas. A few % more FPS on older CPUs and the Steam Deck; shadows close to the camera get a little softer. Off is as shipped.": "Oyunun dört gölge katmanından kameraya en yakın olanı çıkarır; oyun bazı bölgelerde bunu zaten kendisi yapar. Eski CPU'larda ve Steam Deck'te birkaç % daha fazla FPS; kameraya yakın gölgeler biraz yumuşar. Kapalı, oyunun çıktığı hâlidir.",
-    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance and Lite shadows, for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Bu sekmedeki tüm ayarları ve doku paketini tek seferde, canlı olarak değiştirir. Stock oyunun çıktığı hâli; Önerilen varsayılan; Düşük donanımlı PC, eski veya zayıf PC'ler için gölgeleri %50 mesafede ve hafif gölgeli Stock'tur. Kendi ön ayarların presets klasöründeki dosyalardır, başlatıcıda da listelenir.",
+    "Switches all settings on this tab and the texture pack at once, live. Stock is the game as shipped; Recommended is the default; Low-end PC is Stock with shadows at 50% distance, Lite shadows and 1024 shadow maps (new engine), for older or weaker PCs. Your own presets are files in the presets folder, also listed in the launcher.": "Bu sekmedeki tüm ayarları ve doku paketini tek seferde, canlı olarak değiştirir. Stock oyunun çıktığı hâli; Önerilen varsayılan; Düşük donanımlı PC, eski veya zayıf PC'ler için gölgeleri %50 mesafede, hafif gölgeli ve 1024 gölge haritalı (yeni motor) Stock'tur. Kendi ön ayarların presets klasöründeki dosyalardır, başlatıcıda da listelenir.",
     "Set: press and hold two or more buttons together, then let go. The keyboard quit key needs Ctrl or Alt with a letter or number, or an F key. Insert opens this menu.": "Ayarla: iki veya daha fazla tuşu birlikte basılı tutun, sonra bırakın. Klavyedeki çıkış tuşu Ctrl veya Alt ile bir harf ya da rakam, veya bir F tuşu olmalıdır. Insert bu menüyü açar.",
     "Quit game (keyboard)": "Oyundan çık (klavye)",
     "Press the key, for example Ctrl+X...": "Tuşa basın, örneğin Ctrl+X...",
@@ -1450,7 +1462,17 @@
     "%s does not run on this graphics card. Anti-aliasing is now set to FSR 3.1.": "%s bu ekran kartında çalışmıyor. Kenar yumuşatma artık FSR 3.1 olarak ayarlandı.",
     "%s could not start. Updating the graphics driver may help. Anti-aliasing is now set to FSR 3.1.": "%s başlatılamadı. Ekran kartı sürücüsünü güncellemek yardımcı olabilir. Kenar yumuşatma artık FSR 3.1 olarak ayarlandı.",
     "%s stopped working. FSR 3.1 is used until the game is restarted.": "%s çalışmayı durdurdu. Oyun yeniden başlatılana kadar FSR 3.1 kullanılıyor.",
+    "Greyed with the Arico Engine because it has nothing for them to do. GPU readback batch: the graphics card uses the game's memory in place, so the normal renderer's copying back is not needed; the game's own read-backs wait for the card through the backend's own calls. Texture cleanup after loads, Keep GPU-only textures, Debug: texture cleanup follows the driver: it keeps no texture cache; every texture is freed together with the game's own texture, never earlier. Debug: give back freed buffer memory: it keeps no graphics card copy of the game's memory.": "Arico Engine'de yapacakları bir iş olmadığı için gri. GPU geri okuma toplu işi: ekran kartı oyunun belleğini doğrudan kullanır, bu yüzden normal işleyicinin geri kopyalaması gerekmez; oyunun kendi geri okumaları kartı arka ucun kendi çağrılarıyla bekler. Yüklemelerden sonra doku temizliği, Yalnızca GPU'daki dokuları koru, Hata ayıklama: doku temizliği sürücüyü izler: doku önbelleği tutmaz; her doku oyunun kendi dokusuyla birlikte serbest bırakılır, asla daha önce değil. Hata ayıklama: serbest kalan arabellek belleğini geri ver: oyun belleğinin ekran kartında bir kopyasını tutmaz.",
+    "Shadow timing": "Gölge zamanlaması",
+    "Staggered (faster)": "Kademeli (daha hızlı)",
+    "Arico Engine only. Redraws the far shadow maps less often: the nearest every frame, the next every 2nd frame, the far ones every 3rd. A few FPS more on the Steam Deck; far shadows can trail moving objects by a frame. Every frame is as shipped.": "Yalnızca Arico Engine. Uzak gölge haritalarını daha seyrek yeniden çizer: en yakını her karede, sonraki her 2. karede, uzaklar her 3. karede. Steam Deck'te birkaç FPS fazla; uzak gölgeler hareketli nesnelerin bir kare gerisinde kalabilir. Her kare, oyunun orijinal hâlidir.",
+    "Greyed: not available with the Arico Engine yet.": "Gri: Arico Engine ile henüz kullanılamaz.",
+    "With the Arico Engine it works on top of an anti-aliasing (DLAA, FSR or TAA) or an upscaler: it uses their depth and motion.": "Arico Engine ile bir kenar yumuşatma (DLAA, FSR veya TAA) ya da ölçekleyicinin üzerinde çalışır: onların derinlik ve hareket bilgisini kullanır.",
     "The game cannot start": "Oyun başlatılamıyor",
-    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "Bu The Last Guardian kopyasında 01.03 güncellemesi yok.\n\nPort, 01.03 güncellemesinin oyun kodu için yapıldı. Başka herhangi bir sürümle kare hızı ayarları ve portun düzeltmeleri çalışamaz.\n\n01.03 güncellemesini temel oyunun üzerine, aynı klasöre kurun, sonra oyunu yeniden başlatın."
+    "This copy of The Last Guardian does not have update 01.03.\n\nThe port is made for the game code of update 01.03. With any other version the frame rate settings and the port's fixes cannot work.\n\nInstall update 01.03 on top of the base game, in the same folder, then start the game again.": "Bu The Last Guardian kopyasında 01.03 güncellemesi yok.\n\nPort, 01.03 güncellemesinin oyun kodu için yapıldı. Başka herhangi bir sürümle kare hızı ayarları ve portun düzeltmeleri çalışamaz.\n\n01.03 güncellemesini temel oyunun üzerine, aynı klasöre kurun, sonra oyunu yeniden başlatın.",
+    "Resolution (requires restart)": "Çözünürlük (yeniden başlatma gerekir)",
+    "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Oyunun çizdiği görüntünün boyutu. Başlangıçta belirlenir: değiştirmek için Uygula ve yeniden başlat gerekir (ya da bir sonraki başlangıçta geçerli olur). Küçük olan daha hızlıdır; TV'ye bağlı bir Steam Deck'te 1280 x 720 (16:9) TV'ye uyar ve en iyi çalışır. 21:9 ve 32:9 görüşü genişletir; 32:9 deneyseldir.",
+    "Now:": "Şimdi:",
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION oyunun dışında ayarlanmış ve bir sonraki başlangıçta o geçerli olur:"
   }
 }
