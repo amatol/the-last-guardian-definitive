@@ -1473,6 +1473,11 @@
     "Resolution (requires restart)": "Rozdzielczość (wymaga restartu)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Rozmiar obrazu, który rysuje gra. Ustawiany przy starcie: zmiana wymaga Zastosuj i uruchom ponownie (albo działa od następnego startu). Mniejsza jest szybsza; na Steam Decku podłączonym do telewizora 1280 x 720 (16:9) pasuje do telewizora i działa najlepiej. 21:9 i 32:9 poszerzają widok; 32:9 jest eksperymentalne.",
     "Now:": "Teraz:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION jest ustawione poza grą i wygrywa przy następnym starcie:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION jest ustawione poza grą i wygrywa przy następnym starcie:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine nie działa z tą wersją gry. Zamiast niego używany jest silnik klasyczny. Zgłoś to na GitHubie.",
+    "The Arico Engine cannot start": "Nie można uruchomić Arico Engine",
+    "Classic Engine": "Klasyczny",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine nie działa z tą wersją gry.\n\nTym razem możesz zagrać na silniku klasycznym. Ustawienie renderera pozostaje bez zmian. Aby zawsze używać silnika klasycznego, wybierz go na stronie Video w launcherze.\n\nZgłoś to, aby można było to naprawić: przycisk poniżej otwiera formularz na GitHubie.",
+    "Report": "Zgłoś"
   }
 }

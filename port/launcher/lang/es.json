@@ -1462,6 +1462,11 @@
     "Resolution (requires restart)": "Resolución (requiere reinicio)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "El tamaño de la imagen que dibuja el juego. Se fija al iniciar: cambiarlo requiere Aplicar y reiniciar (o se aplica en el próximo inicio). Más pequeño es más rápido; en una Steam Deck conectada a un televisor, 1280 x 720 (16:9) encaja con el televisor y funciona mejor. 21:9 y 32:9 amplían la vista; 32:9 es experimental.",
     "Now:": "Ahora:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION está definido fuera del juego y manda en el próximo inicio:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION está definido fuera del juego y manda en el próximo inicio:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine no funciona con esta versión del juego. Se usa el motor clásico en su lugar. Informa de esto en GitHub.",
+    "The Arico Engine cannot start": "Arico Engine no puede iniciarse",
+    "Classic Engine": "Motor clásico",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine no funciona con esta versión del juego.\n\nEsta vez puedes jugar con el motor clásico. Tu ajuste de renderizador no cambia. Para usar siempre el motor clásico, elígelo en la página Vídeo del lanzador.\n\nInforma de ello para que se pueda arreglar: el botón de abajo abre un formulario en GitHub.",
+    "Report": "Informar"
   }
 }

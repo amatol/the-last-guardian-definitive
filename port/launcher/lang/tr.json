@@ -1473,6 +1473,11 @@
     "Resolution (requires restart)": "Çözünürlük (yeniden başlatma gerekir)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Oyunun çizdiği görüntünün boyutu. Başlangıçta belirlenir: değiştirmek için Uygula ve yeniden başlat gerekir (ya da bir sonraki başlangıçta geçerli olur). Küçük olan daha hızlıdır; TV'ye bağlı bir Steam Deck'te 1280 x 720 (16:9) TV'ye uyar ve en iyi çalışır. 21:9 ve 32:9 görüşü genişletir; 32:9 deneyseldir.",
     "Now:": "Şimdi:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION oyunun dışında ayarlanmış ve bir sonraki başlangıçta o geçerli olur:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION oyunun dışında ayarlanmış ve bir sonraki başlangıçta o geçerli olur:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine oyunun bu sürümüyle çalışmıyor. Bunun yerine Klasik Motor kullanılıyor. Lütfen bunu GitHub'da bildirin.",
+    "The Arico Engine cannot start": "Arico Engine başlatılamıyor",
+    "Classic Engine": "Klasik Motor",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine oyunun bu sürümüyle çalışmıyor.\n\nBu kez Klasik Motor ile oynayabilirsin. Görüntüleyici ayarın olduğu gibi kalır. Her zaman Klasik Motor'u kullanmak için onu başlatıcının Görüntü sayfasından seç.\n\nDüzeltilebilmesi için lütfen bunu bildir: aşağıdaki düğme GitHub'da bir form açar.",
+    "Report": "Bildir"
   }
 }

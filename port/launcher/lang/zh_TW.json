@@ -1473,6 +1473,11 @@
     "Resolution (requires restart)": "解析度（需重啟）",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "遊戲繪製畫面的大小。在啟動時設定：變更需要「應用並重啟」（或在下次啟動時生效）。越小越快；Steam Deck 連接電視時，1280 x 720 (16:9) 適合電視且執行最好。21:9 與 32:9 會拓寬視野；32:9 為實驗性。",
     "Now:": "目前：",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION 在遊戲外設定，下次啟動時以它為準："
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION 在遊戲外設定，下次啟動時以它為準：",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine 無法在此版本的遊戲上執行，將改用經典引擎。請在 GitHub 上回報此問題。",
+    "The Arico Engine cannot start": "Arico Engine 無法啟動",
+    "Classic Engine": "經典引擎",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine 無法在此版本的遊戲上執行。\n\n這次可以使用經典引擎進行遊戲。你的渲染器設定保持不變。如需一律使用經典引擎，請在啟動器的「影片」頁面中選擇它。\n\n請回報此問題以便修正：下方按鈕會開啟 GitHub 上的表單。",
+    "Report": "回報"
   }
 }

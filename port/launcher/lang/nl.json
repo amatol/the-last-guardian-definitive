@@ -1473,6 +1473,11 @@
     "Resolution (requires restart)": "Resolutie (herstart nodig)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "De grootte van het beeld dat de game tekent. Wordt bij de start ingesteld: wijzigen vraagt Toepassen en herstarten (of geldt bij de volgende start). Kleiner is sneller; op een Steam Deck aan een tv past 1280 x 720 (16:9) bij de tv en loopt het best. 21:9 en 32:9 verbreden het beeld; 32:9 is experimenteel.",
     "Now:": "Nu:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION is buiten de game ingesteld en gaat bij de volgende start voor:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION is buiten de game ingesteld en gaat bij de volgende start voor:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "De Arico Engine werkt niet met deze versie van de game. In plaats daarvan wordt de Klassieke engine gebruikt. Meld dit alsjeblieft op GitHub.",
+    "The Arico Engine cannot start": "De Arico Engine kan niet starten",
+    "Classic Engine": "Klassiek",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "De Arico Engine werkt niet met deze versie van de game.\n\nJe kunt deze keer met de Klassieke engine spelen. Je rendererinstelling blijft zoals die is. Wil je altijd de Klassieke engine gebruiken, kies die dan op de pagina Video van de launcher.\n\nMeld dit, zodat het opgelost kan worden: de knop hieronder opent een formulier op GitHub.",
+    "Report": "Melden"
   }
 }

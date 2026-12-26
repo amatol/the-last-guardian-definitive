@@ -1468,6 +1468,11 @@
     "Resolution (requires restart)": "Разрешение (нужен перезапуск)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Размер картинки, которую рисует игра. Задаётся при запуске: для смены нужно «Применить и перезапустить» (или изменение вступит в силу при следующем запуске). Меньше — быстрее; на Steam Deck, подключённом к телевизору, 1280 x 720 (16:9) подходит телевизору и работает лучше всего. 21:9 и 32:9 расширяют обзор; 32:9 — экспериментальное.",
     "Now:": "Сейчас:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION задан вне игры и будет главнее при следующем запуске:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION задан вне игры и будет главнее при следующем запуске:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Arico Engine не работает с этой версией игры. Вместо него используется классический движок. Сообщите об этом на GitHub.",
+    "The Arico Engine cannot start": "Не удаётся запустить Arico Engine",
+    "Classic Engine": "Классический",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Arico Engine не работает с этой версией игры.\n\nВ этот раз можно играть на классическом движке. Настройка рендерера не изменится. Чтобы всегда использовать классический движок, выберите его на странице «Видео» в лаунчере.\n\nСообщите об этом, чтобы проблему можно было исправить: кнопка ниже откроет форму на GitHub.",
+    "Report": "Сообщить"
   }
 }

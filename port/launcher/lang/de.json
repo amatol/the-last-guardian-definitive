@@ -1462,6 +1462,11 @@
     "Resolution (requires restart)": "Auflösung (Neustart nötig)",
     "The size of the picture the game draws. Set at start: changing it needs Apply and restart (or applies at the next start). Smaller is faster; on a Steam Deck connected to a TV, 1280 x 720 (16:9) fits the TV and runs best. 21:9 and 32:9 widen the view; 32:9 is experimental.": "Die Größe des Bildes, das das Spiel zeichnet. Wird beim Start gesetzt: Eine Änderung braucht Anwenden und neu starten (oder gilt beim nächsten Start). Kleiner ist schneller; an einem Steam Deck am Fernseher passt 1280 x 720 (16:9) zum Fernseher und läuft am besten. 21:9 und 32:9 erweitern die Sicht; 32:9 ist experimentell.",
     "Now:": "Jetzt:",
-    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION ist außerhalb des Spiels gesetzt und gilt beim nächsten Start:"
+    "TLG_RESOLUTION is set outside the game and wins at the next start:": "TLG_RESOLUTION ist außerhalb des Spiels gesetzt und gilt beim nächsten Start:",
+    "The Arico Engine cannot run with this version of the game. The Classic Engine is used instead. Please report this on GitHub.": "Die Arico Engine läuft nicht mit dieser Version des Spiels. Stattdessen wird die Klassische Engine verwendet. Bitte melde das auf GitHub.",
+    "The Arico Engine cannot start": "Die Arico Engine kann nicht starten",
+    "Classic Engine": "Klassisch",
+    "The Arico Engine cannot run with this version of the game.\n\nYou can play with the Classic Engine this time. Your renderer setting stays as it is. To always use the Classic Engine, choose it on the launcher's Video page.\n\nPlease report this, so it can be fixed: the button below opens a form on GitHub.": "Die Arico Engine läuft nicht mit dieser Version des Spiels.\n\nDu kannst dieses Mal mit der Klassischen Engine spielen. Deine Renderer-Einstellung bleibt, wie sie ist. Um immer die Klassische Engine zu verwenden, wähle sie im Launcher auf der Seite Video.\n\nBitte melde das, damit es behoben werden kann: Die Schaltfläche unten öffnet ein Formular auf GitHub.",
+    "Report": "Melden"
   }
 }
