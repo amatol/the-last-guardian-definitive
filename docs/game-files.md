@@ -1,6 +1,6 @@
 # Required game files
 
-None of it is in the download; you need your own copy. Use **The Last Guardian with update 01.03**: CUSA03627 (US), CUSA03745 (EU), CUSA04936 (Korea), CUSA04937 (Asia) or CUSA04943 (China). Merged into one folder, with the base game and the update on top. About 25 GB. **Without update 01.03 the game does not start.**
+None of it is in the download; you need your own copy. Use **The Last Guardian with update 01.03**: CUSA03627 (US), CUSA03745 (EU), CUSA04936 (Asia/Korea) or CUSA04937 (Asia). Merged into one folder, with the base game and the update on top. About 25 GB. **Without update 01.03 the game does not start.**
 
 | File | From | Size | Purpose |
 |---|---|---|---|

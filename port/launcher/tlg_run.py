@@ -60,14 +60,13 @@ KEEP_LOGS = 30
 LANGUAGES_US = {'en': 1, 'pt_BR': 17, 'es_LA': 20, 'fr_CA': 22}
 LANGUAGES_EU = {'en': 1, 'fr': 2, 'es_ES': 3, 'de': 4, 'it': 5, 'nl': 6, 'pt_PT': 7, 'ru': 8,
                 'fi': 12, 'sv': 13, 'da': 14, 'no': 15, 'pl': 16, 'tr': 19, 'ar': 21}
-# Asian discs (CUSA04936 Korean, #46; CUSA04943 Chinese, #101): the PS4 system ids, which the
+# Asian discs (CUSA04936 English/Chinese/Korean, #46; CUSA04937): the PS4 system ids, which the
 # engine ids follow (ko 9, zh_TW 10, zh_CN 11); one the disc lacks falls back to English.
 LANGUAGES_ASIA = {'en': 1, 'ko': 9, 'zh_TW': 10, 'zh_CN': 11}
 LANGUAGES_BY_TITLE = {'CUSA03627': LANGUAGES_US, 'CUSA03745': LANGUAGES_EU,
-                      'CUSA04936': LANGUAGES_ASIA, 'CUSA04937': LANGUAGES_ASIA,
-                      'CUSA04943': LANGUAGES_ASIA}
+                      'CUSA04936': LANGUAGES_ASIA, 'CUSA04937': LANGUAGES_ASIA}
 DEFAULT_LANGUAGE_BY_TITLE = {'CUSA03627': 'es_LA', 'CUSA03745': 'es_ES',
-                             'CUSA04936': 'ko', 'CUSA04937': 'zh_TW', 'CUSA04943': 'zh_CN'}
+                             'CUSA04936': 'ko', 'CUSA04937': 'zh_TW'}
 # Discs added on a player's request but never run here: check_game shows a warning until a log
 # confirms. Empty since 2026-12-04 (the Asia disc CUSA04937 counts as supported, user decision).
 UNTESTED_TITLES = set()

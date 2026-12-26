@@ -101,6 +101,9 @@ typedef struct {
     int32_t captured;
 } TlgGpuMouse;
 void tlggpu_mouse_take(TlgGpuMouse *mouse);
+/* 1 while the Steam Deck's own controls are in use in Desktop Mode: the keyboard state then holds
+ * Steam's copy of them (src/deck_echo.h) and must not be read. */
+int tlggpu_deck_echo(void);
 /* Mouse and keyboard settings (tlg.ini; the menu changes the mouse ones live). key_map: the
  * tlg.ini key_map value, the TLG_KEY_MAP syntax (runtime_pad.c), read once at start. */
 typedef struct {

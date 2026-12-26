@@ -26,9 +26,10 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_AUDIO_LIMITER` | `0` = off (default on) | debug | Stereo fold-down: `0` goes back to the plain clip instead of the limiter that turns loud peaks down. |
 | `TLG_AUDIO_STATS` | set to any value = on, even `0` (default off) | debug | Logs audio port timing and how long each audio decode batch takes (a slow batch stalls the game). |
 | `TLG_AUDIO_TRACE` | value starting with `1` = on (default off) | debug | Logs sound file opens, failed sound reads, decoder setups and failed decode jobs (first 400), to find missing game sounds. |
-| `TLG_BIND_GUARD` | 0 = off, 1 = fix, other numbers = log only (default 1) | debug | Load-crash guard: asks the render thread to refresh a job's bindings again so it never binds freed memory; launcher Debug > Flags can turn it off. |
+| `TLG_BIND_GUARD` | 0 = off, 1 = fix, other numbers = log only (default 1) | debug | Load-crash guard: asks the render thread to refresh a job's bindings again so it never binds freed memory; launcher Debug > Flags can turn it off. With the new engine it runs since 2026-12-25 (issue 59). |
 | `TLG_CLOBBER_RED_ZONE` | bytes; 1 = 128, 2..65536 as given, else off (default off; Linux only) | test | After each handled fault, zeroes that many bytes below the game's stack pointer, to reproduce the Windows red-zone corruption on Linux. |
 | `TLG_CPU_CHECK` | `0` = skip (default on) | debug | `0` skips the start-up check that the CPU has the instruction sets the game code needs. |
+| `TLG_DECK_ECHO` | `0` = off (default on) | test | Steam Deck in Desktop Mode: once the Deck's own controls are used, the keys and mouse Steam's desktop layout makes of them are ignored, until a letter or number key is pressed on a real keyboard. |
 | `TLG_DMEM_MB` | MiB, 5056..16384; outside that or unset = 5056 | player | Direct memory size reported to the game; set by the launcher when the larger graphics heap is applied. |
 | `TLG_FILE_DIRECT` | value starting with `1` = on (default off) | test | Game file reads go straight into the game's buffer, falling back to the bounce buffer on a fault or short read. |
 | `TLG_FREEZE_REPORT_SECONDS` | seconds, 0 = off (default 10; only with the GPU on) | debug | After that many seconds without a new frame, writes every thread's wait, position and call stack to the log. |
@@ -61,7 +62,7 @@ The game loader: files, audio, input, system calls, game fixes and crash reports
 | `TLG_PAD_RECORD` | file path (default unset = off) | test | F9 starts and stops recording the pad state with timestamps into this file. |
 | `TLG_PAD_REPLAY` | file path (default unset) | test | Plays back a TLG_PAD_RECORD recording once the token `replay` appears in TLG_PAD_FILE. |
 | `TLG_RED_ZONE_REWRITE` | `0` = off, `1` = on (default on Windows, off on Linux) | test | Protects data the game keeps just below its stack pointer from Windows' fault handling (#29, #41); the launcher reads it to build the table. |
-| `TLG_REINIT_LOCK` | 0 (or any non-number) = off (default on) | debug | #19 load-crash fix: one lock around a buffer re-init and the render thread's rebuild of it; launcher Debug > Flags can turn it off. |
+| `TLG_REINIT_LOCK` | 0 (or any non-number) = off, 2 = without the seven builds in the refresh, as before 2026-12-25 (default 1 = all) | debug | #19 load-crash fix: one lock around a buffer re-init and the render thread's rebuild of it; launcher Debug > Flags can turn it off. |
 | `TLG_RESTART_COMMAND` | command line (default unset = no restart) | player | Command the game runs to restart itself (settings needing a restart, end credits); set by the launcher, empty in benchmarks so the game exits instead. |
 | `TLG_SAVE_TOAST` | `0` = off (default on) | player | Shows "Game saved" in the corner after each save. |
 | `TLG_SEMA_FAST` | value starting with `0` = off (default on) | debug | #41 fast semaphores: each has its own lock and an ID table; launcher Debug > Flags can turn it off. |
@@ -133,6 +134,8 @@ Most of these override a tlg.ini key for one launch; the in-game menu and the la
 | `TLG_COPY_GPU_BUFFERS` | `1`/`y`/`t` = on, else off (off) | debug | Emulator setting: copy GPU buffers instead of using game memory directly (shadPS4 option). |
 | `TLG_COPY_THREADS` | number 0..16 (a quarter of available CPU threads, clamped 1..4) | debug | Number of helper threads for large game-memory copies; 0 = no helper threads. |
 | `TLG_CREDITS_FPS` | `30` \| `60` \| `unlocked` (tlg.ini `credits_fps`, default 30; the new engine, `TLG_VKB=1`: no lock) | test | Frame rate of the end credits; wins over the tlg.ini value. Used by benchmarks. The old renderer reads tlg.ini `credits_fps`; the new engine runs the credits unlocked unless this is set. |
+| `TLG_LEGACY_GAME_TIME` | `1` = on; unset/other = off (default off) | test | Frame-time scaling as it was before 2026-12-25: too many ripple drops below 30 FPS, ripples that fade too slowly above it (both renderers), and environment scrolling that ignores the frame rate (new engine, `TLG_VKB=1`). For comparisons. |
+| `TLG_LEGACY_JOB_DONE` | `1` = on; unset/other = off (default off) | test | New engine (`TLG_VKB=1`): the old behaviour before 2026-12-25 (issue 60), where a worker thread did not forget the character whose animation job it had finished. For comparisons. |
 | `TLG_DEFERRED_READBACK` | `0` = off, anything else = on (on) | debug | Overrides tlg.ini `deferred_readback`; texture cache also reads it directly: only the thread that needs GPU results waits for them. Launcher Advanced readback dialog. |
 | `TLG_DIRECT_MEMORY_ACCESS` | `1`/`y`/`t` = on, else off (off) | debug | Shaders read constants straight from game memory; uses a separate shader cache folder ("-dma"); slower. Launcher Advanced. |
 | `TLG_DLAA` | 0/1 (1) | debug | Overrides tlg.ini `dlaa` (anti-aliasing on). Normally derived from the upscaler choice, so setting it can disagree with TLG_UPSCALER. |
