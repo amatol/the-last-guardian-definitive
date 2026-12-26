@@ -51,7 +51,7 @@ def material(name, cl, nm, sp, rg, spec=1.0, rim=0.1):
     T = lambda n: R('Texture', n)
     return bod([('MaterialDefinition', name, [
         ('albedo', T(cl)), ('normal', T(nm)), ('specular', T(sp)), ('roughness', T(rg)),
-        ('emissive', T('_white_texture')), ('backlight', T('_black_texture')), ('detailNormal', T('_normal_texture')),
+        ('emissive', T('_black_texture')), ('backlight', T('_black_texture')), ('detailNormal', T('_normal_texture')),
         ('detailMask', T('_black_texture')), ('bloomMask', T('_white_texture')),
         ('color', C(3.5)), ('texTilePan', V(1, 1, 0, 0)), ('uvSelect', S('UV0')),
         ('specularIntensity', F(spec)), ('roughnessScale', F(1)), ('bumpScale', F(1)), ('emissiveIntensity', F(0.05)),
@@ -200,7 +200,9 @@ def horn_colours(ring=0.0):
 
 # ---------------------------------------------------------------- horn shape
 HAIR = ((14, 13, 12), (14, 13, 12))    # black, like the boy's hair
-SURF = (0.0, 150, 0.5, 0.05)            # growth rings 0..1, roughness 0..255, shine strength, edge glow
+SURF = (0.0, 150, 0.5, 0.0)             # growth rings 0..1, roughness 0..255, shine strength, edge glow
+# No glow of their own (emissive black, edge glow 0), like every material of the game's own: a glow stays on in
+# the dark, so the horns shone in shaded places (the cave) while the boy's head was dark.
 TUFT = (0.044, 1.1, 0, 0.2)                     # None, or (reach along the horn 0..1, flare at the root, colour 0/1, lock size 0..1)
 FLIP, INNER = True, False             # faces the other way round / second wall inside, facing inward
 THICK, TILT, SWEEP = 1.0, 0.0, 0.0     # thickness factor, tilt up (degrees), sweep back (degrees)

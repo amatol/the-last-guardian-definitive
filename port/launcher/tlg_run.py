@@ -1472,7 +1472,8 @@ def build_env(settings, extra=None):
 #     languages, issue #164); the stamp's second word is that language, built again on a change.
 # 10 = the ICO horns' new shape and colour.
 # 11 = the horns' colour fade without bands (the picture in the game's tile order).
-MODELS_VERSION = 11
+# 12 = the horns without a glow of their own (they shone in the dark).
+MODELS_VERSION = 12
 MOD_MODEL_KEYS = ('mod_horns', 'mod_foxtail')   # the mods that need the models
 
 
