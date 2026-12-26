@@ -871,6 +871,20 @@ def video_choice(old, method, quality, aa):
     return preset, METHODS[method][1]
 
 
+def backend_video_choice(old, method, quality, aa):
+    """(preset, upscaler) for a pick in the three rows with the Arico Engine, as its in-game menu (work
+    issue 188): all three rows are usable and the Anti-aliasing row names the upscaler too. A changed
+    Anti-aliasing row sets the upscaler and keeps the render size (Off, Game's own and TAA draw at the
+    output size); otherwise the method and quality rows count, as video_choice."""
+    old_preset, old_upscaler = old
+    values = [value for _, value in AA_CHOICES]
+    shown = values.index(old_upscaler) if old_upscaler in values else 0
+    if 0 <= aa < len(values) and aa != shown:
+        upscaler = values[aa]
+        return (0 if upscaler in ('none', 'off', 'taa') else old_preset), upscaler
+    return video_choice(old, method, quality, shown)
+
+
 COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
                 'color_saturation': (0.0, 2.0), 'color_gamma': (0.5, 2.0)}
 # Graphics dialog: the in-game menu's HDR, Enhancements and Game effects, same tlg.ini keys
@@ -2285,8 +2299,8 @@ class Launcher:
         choices = AA_CHOICES
         values = [value for _, value in choices]
         self.aa_box.configure(state='readonly', values=[self.t(label) for label, _ in choices])
-        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10). With the backend (no upscaler,
-        # drawn at the output size) the row is its anti-aliasing: usable, showing the stored choice (DLSS as DLAA).
+        # An upscaler as the method: the row shows Off, greyed out (user, 2026-11-10). With the Arico Engine the row
+        # stays usable, showing the stored choice (DLSS as DLAA): with a method it names the upscaler (work issue 188).
         free = method == METHOD_OFF or tlg_run.backend_on(self.settings)
         self.aa_box.current(values.index(upscaler) if free and upscaler in values else 0)
         if not free:
@@ -2734,8 +2748,12 @@ class Launcher:
         ttk.Checkbutton(video, text=self.t('photo_hdr'), variable=self.photo_hdr_var,
                         command=photo_hdr_toggled).grid(row=17, column=0, columnspan=2, sticky='w')
         self.hint(video, 17, 2, 'photo_hdr_hint')
-        # Anti-aliasing and Frame generation stay usable with the backend (DLAA / FSR 3.1 / FSR 4 / TAA / XeSS, DLSS frame generation: tlg_run.backend_aa_env)
-        self.theirs(*video.grid_slaves(row=17, column=0), self.method_box, self.quality_box)
+        # Anti-aliasing and Frame generation stay usable with the backend (DLAA / FSR 3.1 / FSR 4 / TAA / XeSS, DLSS frame generation: tlg_run.backend_aa_env).
+        # Upscale method and quality too: the backend upscales at the game's render size (as the in-game menu, work issue 188);
+        # greyed only with TLG_VKB_UPSCALE=0, the backend's switch to leave upscaling to the game's own enlarge pass.
+        self.theirs(*video.grid_slaves(row=17, column=0))
+        if os.environ.get('TLG_VKB_UPSCALE', '1') == '0':
+            self.theirs(self.method_box, self.quality_box)
         self.build_aa_filters(video, 18)
 
         memory = section(main, self.t('memory'))
@@ -3713,9 +3731,10 @@ class Launcher:
         picked = modes[self.fg_box.current()] if 0 <= self.fg_box.current() < len(modes) else 0
         if not fg_blocked(self.settings, current_ini) and picked != fg_shown(self.settings, current_ini):
             values['frame_generation'] = picked
-        if tlg_run.backend_on(self.settings) and 0 <= self.aa_box.current() < len(AA_CHOICES):
-            # the backend: the Anti-aliasing row is the pick (native size, as the backend draws)
-            preset, upscaler = 0, AA_CHOICES[self.aa_box.current()][1]
+        if tlg_run.backend_on(self.settings):
+            # the Arico Engine upscales too (work issue 188): all three rows count, as in its in-game menu
+            preset, upscaler = backend_video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
+                                                    self.aa_box.current())
         else:
             preset, upscaler = video_choice(self.video_state, self.method_box.current(), self.quality_box.current(),
                                             self.aa_box.current())

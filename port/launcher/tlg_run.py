@@ -85,7 +85,7 @@ def default_language(game_dir=''):
     return DEFAULT_LANGUAGE_BY_TITLE.get(title, 'es_LA')
 
 
-JAPANESE_FALLBACK_LABEL = 'Ã¦â€”Â¥Ã¦Å“Â¬Ã¨ÂªÅ¾ (EU 1.03 text fallback)'
+JAPANESE_FALLBACK_LABEL = '日本語 (EU 1.03 text fallback)'
 
 
 def japanese_fallback_available(game_dir):
@@ -814,7 +814,7 @@ def resolution_label(size):
     ratio = width / height
     name = ('32:9, experimental' if ratio > 3.4 else '21:9' if ratio > 2.2 else '16:9' if ratio > 1.7
             else '16:10')
-    return f'{width} Ãƒâ€” {height} ({name})'
+    return f'{width} × {height} ({name})'
 
 
 def mods_dir():
