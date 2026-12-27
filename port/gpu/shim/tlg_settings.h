@@ -100,7 +100,7 @@ struct Values {
     /// Debug (launcher, at start; tlg_lua.cpp): the game's level select and QA menu.
     std::atomic<bool> level_select{false};
     /// Enhancements (menu, live): shadow map resolution as a multiple of the game's 2048
-    /// (1, 2 or 4; vk_scene_resolution SetShadowScale). 8192 looked barely different, ~8 FPS.
+    /// (1 or 2; vk_scene_resolution SetShadowScale). 4 (8192) was removed: no visible gain.
     std::atomic<int> shadow_scale{1};
     /// Game effects (menu, live): percent of the game's own value, written into its
     /// post-process and camera objects through Lua (tlg_lua.cpp). 100 = as shipped.

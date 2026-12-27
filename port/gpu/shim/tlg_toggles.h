@@ -106,6 +106,9 @@ enum : std::uint64_t {
     /// Issue 354: not an optimization; switching it on compares every cached texture once with
     /// what an upload from game memory or GPU data would give now (TLG_TEXTURE_CHECK).
     TextureCheckNow = 32768,
+    /// Arico: shadow softening in pixels of the enlarged shadow map (narrower edges at 4096),
+    /// as before; bit clear: as wide as at the game's own size, like the Classic Engine.
+    ShadowSoftNarrow = 65536,
 };
 inline bool Disabled2(std::uint64_t bit) {
     return (__atomic_load_n(&runtime_disabled_optimizations2, __ATOMIC_RELAXED) & bit) != 0;

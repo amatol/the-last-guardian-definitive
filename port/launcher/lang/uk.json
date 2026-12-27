@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "Фоторежим: зберігати також HDR-зображення",
     "launcher.photo_hdr_hint": "З увімкненим HDR кожне фото зберігається двічі: звичайне зображення, яке всюди виглядає правильно, і HDR-зображення (назва закінчується на -hdr.png) для HDR-екранів; Chrome та Edge показують його в HDR. Вимкнено: лише звичайне зображення. З вимкненим HDR є лише звичайне зображення.",
     "launcher.shadow_scale": "Роздільність тіней",
-    "launcher.shadow_game": "Гра (2048)",
+    "launcher.shadow_game": "Середнє (2048)",
+    "launcher.shadow_low": "Низьке (1024)",
+    "launcher.shadow_high": "Високе (4096)",
     "launcher.graphics_preset": "Графічний пресет",
     "launcher.graphics_preset_hint": "Усі налаштування вигляду та пакет текстур одразу. Stock — гра як у релізі; свої зберігайте тут або в меню гри (Insert, вкладка Зображення). Старий чи слабкий ПК: виберіть Слабкий ПК (Stock із тінями на 50% відстані та легкими тінями; ваша роздільність і FPS лишаються). Steam Deck: виберіть Steam Deck (експериментально) — Слабкий ПК плюс 1280x800, 30 FPS, без масштабування й без генерації кадрів: розкажіть, як працює.",
     "launcher.preset_save": "Зберегти як пресет",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "Рекомендований (типово)",
     "launcher.preset_lowend": "Слабкий ПК",
     "launcher.preset_custom": "Власний",
-    "launcher.shadow_hint": "Малює карти тіней у 2x або 4x від ігрових 2048x2048 (типово: Гра). Головна користь — значно менше мерехтіння тіней дерев і листя з будь-яким згладжуванням. 8192 коштує близько 8 FPS і до 2 ГБ відеопам'яті (4096 — приблизно чверть цього). Якщо відеопам'яті 8 ГБ або менше, залиште Гра: нестача спричиняє підвисання й збої.",
+    "launcher.shadow_hint": "Малює карти тіней в ігровому розмірі 2048x2048 або вдвічі більшому (типово: Середнє). Високе (4096) виглядає трохи краще, тіні дерев і листя мерехтять трохи менше; займає до 0,5 ГБ відеопам'яті. Якщо відеопам'яті 8 ГБ або менше, залиште Середнє: нестача спричиняє підвисання й збої.",
     "launcher.grass_smooth": "Трава анімується кожен кадр (типово)",
     "launcher.grass_hint": "Гра рухає більшість трави лише кожен 4-й кадр, що виглядає ривками при високій частоті кадрів. Вимк. — як випущено.",
     "launcher.effect_fog_distance": "Відстань туману",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "Роздільність тіней",
-      "what": "Малює карти тіней у 2x або 4x від ігрових 2048x2048 (типово: Гра). Головна користь — значно менше мерехтіння тіней дерев і листя з будь-яким згладжуванням. 8192 коштує близько 8 FPS і до 2 ГБ відеопам'яті (4096 — приблизно чверть цього). Якщо відеопам'яті 8 ГБ або менше, залиште Гра: нестача спричиняє підвисання й збої.",
+      "what": "Малює карти тіней в ігровому розмірі 2048x2048 або вдвічі більшому (типово: Середнє). Високе (4096) виглядає трохи краще, тіні дерев і листя мерехтять трохи менше; займає до 0,5 ГБ відеопам'яті. Якщо відеопам'яті 8 ГБ або менше, залиште Середнє: нестача спричиняє підвисання й збої.",
       "choices": {
-        "1": "Гра (2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "Середнє (2048)",
+        "2": "Високе (4096)"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "Згладжує зубчасті краї. Ви обираєте його, коли метод масштабування вимкнено; апскейлер робить це сам. DLAA (карти NVIDIA RTX) і FSR 4 (будь-яка сучасна карта) найчіткіші, XeSS Native AA (будь-яка сучасна карта, лише Windows) близький до них, FSR 3.1 працює на будь-якій карті, TAA легший і м'якший. Власне гри залишає лише SMAA гри, Вимк. нічого не згладжує.",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "Згладжує зубчасті краї (пір'я, трава, поручні) на фінальному зображенні. Гра малює HUD і субтитри в те саме зображення, тож краї тексту теж згладжуються. Близько 0.2–0.4 мс на кадр при 1080p (RTX 2060).",
     "Enhancements": "Покращення",
-    "Game (2048)": "Гра (2048)",
+    "Low (1024)": "Низьке (1024)",
+    "Medium (2048)": "Середнє (2048)",
+    "High (4096)": "Високе (4096)",
     "Shadow resolution": "Роздільність тіней",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "Малює карти тіней у 2x або 4x від ігрових 2048x2048 (типово: Гра). Головна користь — значно менше мерехтіння тіней дерев і листя з будь-яким згладжуванням. 8192 коштує близько 8 FPS і до 2 ГБ відеопам'яті (4096 — приблизно чверть цього). Якщо відеопам'яті 8 ГБ або менше, залиште Гра: нестача спричиняє підвисання й збої.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "Малює карти тіней в ігровому розмірі 2048x2048 або вдвічі більшому (типово: Середнє). Високе (4096) виглядає трохи краще, тіні дерев і листя мерехтять трохи менше; займає до 0,5 ГБ відеопам'яті. Якщо відеопам'яті 8 ГБ або менше, залиште Середнє: нестача спричиняє підвисання й збої.",
     "Field of view": "Поле зору",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "Поле зору камери. Типові 70° — як випущено; більше показує більше навколо хлопчика. Діє, поки гра працює (не в меню паузи).",
     "Game effects (100% = as shipped)": "Ефекти гри (100% = як випущено)",

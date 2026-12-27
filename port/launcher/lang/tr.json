@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "Fotoğraf modu: HDR resim de kaydet",
     "launcher.photo_hdr_hint": "HDR açıkken her fotoğraf iki kez kaydedilir: her yerde doğru görünen normal bir resim ve HDR ekranlar için bir HDR resim (adı -hdr.png ile biter); Chrome ve Edge onu HDR olarak gösterir. Kapalı: yalnızca normal resim. HDR kapalıyken yalnızca normal resim vardır.",
     "launcher.shadow_scale": "Gölge çözünürlüğü",
-    "launcher.shadow_game": "Oyun (2048)",
+    "launcher.shadow_game": "Orta (2048)",
+    "launcher.shadow_low": "Düşük (1024)",
+    "launcher.shadow_high": "Yüksek (4096)",
     "launcher.graphics_preset": "Grafik ön ayarı",
     "launcher.graphics_preset_hint": "Tüm görünüm ayarları ve doku paketi bir arada. Stock, oyunun çıktığı hâlidir; kendi ayarlarını burada veya oyun içi menüde (Insert, Görüntü sekmesi) kaydet. Eski veya zayıf PC: Düşük donanımlı PC'yi seç (gölgeler %50 mesafede ve hafif gölgelerle Stock; çözünürlüğün ve FPS'in aynı kalır). Steam Deck: Steam Deck (deneysel) seç; Düşük donanımlı PC artı 1280x800, 30 FPS, ölçekleme yok ve kare üretimi kapalı: nasıl çalıştığını bize anlat.",
     "launcher.preset_save": "Ön ayar olarak kaydet",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "Önerilen (varsayılan)",
     "launcher.preset_lowend": "Düşük donanımlı PC",
     "launcher.preset_custom": "Özel",
-    "launcher.shadow_hint": "Gölge haritalarını oyunun 2048x2048 boyutunun 2 veya 4 katında çizer (varsayılan: Oyun). Asıl kazanç, her kenar yumuşatmayla ağaç ve yaprak gölgelerinde çok daha az titremedir. 8192 yaklaşık 8 FPS'ye ve yaklaşık 2 GB'a kadar video belleğine mal olur (4096 bunun yaklaşık dörtte biri). 8 GB veya daha az video belleğiyle Oyun'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
+    "launcher.shadow_hint": "Gölge haritalarını oyunun 2048x2048 boyutunda veya 2 katında çizer (varsayılan: Orta). Yüksek (4096) biraz daha iyi görünür, ağaç ve yaprak gölgeleri biraz daha az titrer ve yaklaşık 0,5 GB'a kadar video belleği kullanır. 8 GB veya daha az video belleğiyle Orta'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
     "launcher.grass_smooth": "Çim her karede canlandırılır (varsayılan)",
     "launcher.grass_hint": "Oyun çimlerin çoğunu yalnızca her 4. karede hareket ettirir, bu da yüksek kare hızlarında kesik görünür. Kapalı, çıktığı hâlidir.",
     "launcher.effect_fog_distance": "Sis mesafesi",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "Gölge çözünürlüğü",
-      "what": "Gölge haritalarını oyunun 2048x2048 boyutunun 2 veya 4 katında çizer (varsayılan: Oyun). Asıl kazanç, her kenar yumuşatmayla ağaç ve yaprak gölgelerinde çok daha az titremedir. 8192 yaklaşık 8 FPS'ye ve yaklaşık 2 GB'a kadar video belleğine mal olur (4096 bunun yaklaşık dörtte biri). 8 GB veya daha az video belleğiyle Oyun'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
+      "what": "Gölge haritalarını oyunun 2048x2048 boyutunda veya 2 katında çizer (varsayılan: Orta). Yüksek (4096) biraz daha iyi görünür, ağaç ve yaprak gölgeleri biraz daha az titrer ve yaklaşık 0,5 GB'a kadar video belleği kullanır. 8 GB veya daha az video belleğiyle Orta'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
       "choices": {
-        "1": "Oyun (2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "Orta (2048)",
+        "2": "Yüksek (4096)"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "Pürüzlü kenarları yumuşatır. Ölçekleme yöntemi Kapalı iken seçim sizindir; bir ölçekleyici bunu kendisi yapar. DLAA (NVIDIA RTX kartlar) ve FSR 4 (her yeni kart) en keskinleridir, XeSS Native AA (her yeni kart, yalnızca Windows) onlara yakındır, FSR 3.1 her kartta çalışır, TAA daha hafif ve daha yumuşaktır. Oyunun kendisi yalnızca oyunun SMAA'sını tutar, Kapalı hiçbir şeyi yumuşatmaz.",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "Son görüntüdeki pürüzlü kenarları (tüyler, çim, korkuluklar) yumuşatır. Oyun HUD'unu ve altyazılarını aynı görüntüye çizer, bu yüzden metin kenarları da yumuşar. 1080p'de kare başına yaklaşık 0.2 ila 0.4 ms (RTX 2060).",
     "Enhancements": "İyileştirmeler",
-    "Game (2048)": "Oyun (2048)",
+    "Low (1024)": "Düşük (1024)",
+    "Medium (2048)": "Orta (2048)",
+    "High (4096)": "Yüksek (4096)",
     "Shadow resolution": "Gölge çözünürlüğü",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "Gölge haritalarını oyunun 2048x2048 boyutunun 2 veya 4 katında çizer (varsayılan: Oyun). Asıl kazanç, her kenar yumuşatmayla ağaç ve yaprak gölgelerinde çok daha az titremedir. 8192 yaklaşık 8 FPS'ye ve yaklaşık 2 GB'a kadar video belleğine mal olur (4096 bunun yaklaşık dörtte biri). 8 GB veya daha az video belleğiyle Oyun'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "Gölge haritalarını oyunun 2048x2048 boyutunda veya 2 katında çizer (varsayılan: Orta). Yüksek (4096) biraz daha iyi görünür, ağaç ve yaprak gölgeleri biraz daha az titrer ve yaklaşık 0,5 GB'a kadar video belleği kullanır. 8 GB veya daha az video belleğiyle Orta'da kalın: belleğin bitmesi takılmalara ve çökmelere yol açar.",
     "Field of view": "Görüş alanı",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "Kamera görüş alanı. Varsayılan 70° çıktığı hâlidir; daha yüksek değer çocuğun çevresini daha fazla gösterir. Oyun çalışırken uygulanır (duraklatma menüsünde değil).",
     "Game effects (100% = as shipped)": "Oyun efektleri (%100 = çıktığı gibi)",

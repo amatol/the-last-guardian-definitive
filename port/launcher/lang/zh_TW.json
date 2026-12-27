@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "拍照模式：同時儲存 HDR 圖片",
     "launcher.photo_hdr_hint": "開啟 HDR 時，每張照片會儲存兩份：一張在任何地方都顯示正常的一般圖片，以及一張供 HDR 螢幕使用的 HDR 圖片（檔名以 -hdr.png 結尾）；Chrome 和 Edge 會以 HDR 顯示它。關閉：只儲存一般圖片。關閉 HDR 時只有一般圖片。",
     "launcher.shadow_scale": "陰影解析度",
-    "launcher.shadow_game": "遊戲（2048）",
+    "launcher.shadow_game": "中（2048）",
+    "launcher.shadow_low": "低（1024）",
+    "launcher.shadow_high": "高（4096）",
     "launcher.graphics_preset": "畫面預設",
     "launcher.graphics_preset_hint": "一次切換所有畫面設定和材質包。Stock 為遊戲發售時的原樣;可在這裡或遊戲內選單(Insert,影像頁)儲存自己的預設。較舊或較弱的電腦:選擇 低階電腦(Stock 加陰影距離 50% 和輕量陰影;保留你的解析度和 FPS)。Steam Deck:選擇 Steam Deck(實驗性),即 低階電腦 加 1280x800、30 FPS、不放大、關閉畫格生成:告訴我們執行得如何。",
     "launcher.preset_save": "儲存為預設",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "推薦（預設）",
     "launcher.preset_lowend": "低階電腦",
     "launcher.preset_custom": "自定義",
-    "launcher.shadow_hint": "以遊戲 2048x2048 的 2 倍或 4 倍繪製陰影貼圖（預設：遊戲）。主要好處是樹木和樹葉陰影的閃爍大大減少，與任何抗鋸齒都適用。8192 約消耗 8 FPS 和最多約 2 GB 視訊記憶體（4096 約為其四分之一）。視訊記憶體為 8 GB 或更少時請保持“遊戲”：視訊記憶體不足會導致卡頓和崩潰。",
+    "launcher.shadow_hint": "以遊戲的 2048x2048 或其 2 倍繪製陰影貼圖（預設：中）。高（4096） 看起來略好，樹木和樹葉陰影的閃爍略有減少，最多約佔用 0.5 GB 視訊記憶體。視訊記憶體為 8 GB 或更少時請保持“中”：視訊記憶體不足會導致卡頓和崩潰。",
     "launcher.grass_smooth": "草地每幀動畫（預設）",
     "launcher.grass_hint": "遊戲只在每 4 幀移動一次大部分草地，在高幀率下看起來一頓一頓的。關閉即遊戲原樣。",
     "launcher.effect_fog_distance": "霧氣距離",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "陰影解析度",
-      "what": "以遊戲 2048x2048 的 2 倍或 4 倍繪製陰影貼圖（預設：遊戲）。主要好處是樹木和樹葉陰影的閃爍大大減少，與任何抗鋸齒都適用。8192 約消耗 8 FPS 和最多約 2 GB 視訊記憶體（4096 約為其四分之一）。視訊記憶體為 8 GB 或更少時請保持“遊戲”：視訊記憶體不足會導致卡頓和崩潰。",
+      "what": "以遊戲的 2048x2048 或其 2 倍繪製陰影貼圖（預設：中）。高（4096） 看起來略好，樹木和樹葉陰影的閃爍略有減少，最多約佔用 0.5 GB 視訊記憶體。視訊記憶體為 8 GB 或更少時請保持“中”：視訊記憶體不足會導致卡頓和崩潰。",
       "choices": {
-        "1": "遊戲（2048）",
-        "2": "4096",
-        "4": "8192"
+        "1": "中（2048）",
+        "2": "高（4096）"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "平滑鋸齒邊緣。放大方式為關閉時可自行選擇；使用放大器時由它自己完成。DLAA（NVIDIA RTX 顯示卡）和 FSR 4（任意較新顯示卡）最清晰，XeSS Native AA（任意較新顯示卡，僅限 Windows）接近它們，FSR 3.1 可在任意顯示卡上執行，TAA 更輕、更柔和。遊戲自帶只保留遊戲的 SMAA，關閉則完全不做平滑。",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "平滑最終畫面上的鋸齒邊緣（羽毛、草地、欄杆）。遊戲將 HUD 和字幕繪製在同一畫面中，因此文字邊緣也會被平滑。在 1080p 下每幀約 0.2 到 0.4 ms（RTX 2060）。",
     "Enhancements": "增強",
-    "Game (2048)": "遊戲（2048）",
+    "Low (1024)": "低（1024）",
+    "Medium (2048)": "中（2048）",
+    "High (4096)": "高（4096）",
     "Shadow resolution": "陰影解析度",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "以遊戲 2048x2048 的 2 倍或 4 倍繪製陰影貼圖（預設：遊戲）。主要好處是樹木和樹葉陰影的閃爍大大減少，與任何抗鋸齒都適用。8192 約消耗 8 FPS 和最多約 2 GB 視訊記憶體（4096 約為其四分之一）。視訊記憶體為 8 GB 或更少時請保持“遊戲”：視訊記憶體不足會導致卡頓和崩潰。",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "以遊戲的 2048x2048 或其 2 倍繪製陰影貼圖（預設：中）。高（4096） 看起來略好，樹木和樹葉陰影的閃爍略有減少，最多約佔用 0.5 GB 視訊記憶體。視訊記憶體為 8 GB 或更少時請保持“中”：視訊記憶體不足會導致卡頓和崩潰。",
     "Field of view": "視野",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "鏡頭視野。預設 70° 即遊戲原樣；更高可看到少年周圍更多的範圍。遊戲執行時生效（暫停選單中不生效）。",
     "Game effects (100% = as shipped)": "遊戲效果（100% = 遊戲原樣）",

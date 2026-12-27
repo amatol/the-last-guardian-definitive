@@ -130,6 +130,18 @@ class RoundTripTests(Base):
         preset_share.apply_preset(preset, other_settings, other_states)
         self.assertEqual(gfxlogic.matching_preset(other_settings, other_states), 'ps4')
 
+    def test_a_saved_8192_shadow_resolution_becomes_high(self):
+        item = next(i for i in backports_table.ITEMS if i.key == 'shadow_scale')
+        for old in ('4', 4):
+            self.assertEqual(preset_share.canonical_item_value(item, old), '2')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'mine.ini'
+            path.write_text('shadow_scale=4\naniso=8\n', encoding='utf-8')
+            self.assertEqual(tlg_run.read_ini(path), {'shadow_scale': '2', 'aniso': '8'})
+            self.assertEqual(preset_share.game_presets(folder)[-1], ('mine', {'shadow_scale': '2', 'aniso': '8'}))
+            path.write_text('shadow_scale=0\n', encoding='utf-8')
+            self.assertEqual(tlg_run.read_ini(path)['shadow_scale'], '0')
+
     def test_diff_lists_only_what_changes_and_texts_render(self):
         preset, _ = preset_share.parse_preset(self.valid(items={'menu:smaa': '1', 'menu:color_contrast': '1.3'},
                                                          settings={'vsync': False, 'gpu_readbacks': '0'}))

@@ -268,7 +268,7 @@ The in-game menu also has:
 | | |
 |---|---|
 | Presets | Stock, Recommended (default) and your own, shareable as a `.json` file |
-| Shadows | 2048, 4096 or 8192 shadow maps |
+| Shadows | Low (1024, Arico Engine only), Medium (2048, default) or High (4096) |
 | Camera | Field of view from 50 to 110 degrees |
 | Effects | Ambient occlusion, bloom, reflections, motion blur, vignette, sharpening, fog |
 | Textures | LOD bias, anisotropic filtering up to 16x |

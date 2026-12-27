@@ -370,7 +370,9 @@
     "launcher.photo_hdr": "フォトモード: HDR 画像も保存",
     "launcher.photo_hdr_hint": "HDR がオンのとき、写真は 2 枚保存されます。どこでも正しく見える通常の画像と、HDR 画面向けの HDR 画像 (名前の末尾が -hdr.png) です。Chrome と Edge は HDR で表示します。オフ: 通常の画像のみ。HDR がオフのときは通常の画像のみです。",
     "launcher.shadow_scale": "影の解像度",
-    "launcher.shadow_game": "ゲーム（2048）",
+    "launcher.shadow_game": "中（2048）",
+    "launcher.shadow_low": "低（1024）",
+    "launcher.shadow_high": "高（4096）",
     "launcher.graphics_preset": "グラフィックプリセット",
     "launcher.graphics_preset_hint": "すべての見た目設定とテクスチャパックを一度に切り替えます。Stockは発売時のままのゲームです。自分のプリセットはここかゲーム内メニュー(Insert、画像タブ)で保存できます。古いPCや性能の低いPC:低スペックPCを選んでください(Stockで影の距離50%、軽量シャドウ。解像度とFPSはそのまま)。Steam Deck:Steam Deck(実験的)を選んでください。低スペックPCに加えて1280x800、30 FPS、アップスケーリングなし、フレーム生成オフです。動作の様子を教えてください。",
     "launcher.preset_save": "プリセットとして保存",
@@ -380,7 +382,7 @@
     "launcher.preset_recommended": "推奨（デフォルト）",
     "launcher.preset_lowend": "低スペックPC",
     "launcher.preset_custom": "カスタム",
-    "launcher.shadow_hint": "シャドウマップをゲームの2048x2048の2倍または4倍で描画します（デフォルト：ゲーム）。主な効果は、どのアンチエイリアスでも木や葉の影のちらつきが大幅に減ることです。8192は約8 FPSと最大約2 GBのビデオメモリを消費します（4096はその約4分の1）。ビデオメモリが8 GB以下ならゲームのままにしてください。不足するとカクつきやクラッシュの原因になります。",
+    "launcher.shadow_hint": "シャドウマップをゲームの2048x2048またはその2倍で描画します（デフォルト：中）。高（4096）は見た目が少し良くなり、木や葉の影のちらつきもやや減りますが、最大約0.5 GBのビデオメモリを使用します。ビデオメモリが8 GB以下なら中のままにしてください。不足するとカクつきやクラッシュの原因になります。",
     "launcher.grass_smooth": "草を毎フレームアニメーション（デフォルト）",
     "launcher.grass_hint": "ゲームはほとんどの草を4フレームに1回しか動かさないため、高フレームレートではカクカクして見えます。オフは発売時のままです。",
     "launcher.effect_fog_distance": "霧の距離",
@@ -637,11 +639,10 @@
     },
     "menu:shadow_scale": {
       "name": "影の解像度",
-      "what": "シャドウマップをゲームの2048x2048の2倍または4倍で描画します（デフォルト：ゲーム）。主な効果は、どのアンチエイリアスでも木や葉の影のちらつきが大幅に減ることです。8192は約8 FPSと最大約2 GBのビデオメモリを消費します（4096はその約4分の1）。ビデオメモリが8 GB以下ならゲームのままにしてください。不足するとカクつきやクラッシュの原因になります。",
+      "what": "シャドウマップをゲームの2048x2048またはその2倍で描画します（デフォルト：中）。高（4096）は見た目が少し良くなり、木や葉の影のちらつきもやや減りますが、最大約0.5 GBのビデオメモリを使用します。ビデオメモリが8 GB以下なら中のままにしてください。不足するとカクつきやクラッシュの原因になります。",
       "choices": {
-        "1": "ゲーム（2048）",
-        "2": "4096",
-        "4": "8192"
+        "1": "中（2048）",
+        "2": "高（4096）"
       }
     },
     "menu:ssao": {
@@ -1053,9 +1054,11 @@
     "Upscale quality (requires restart)": "アップスケール品質（再起動が必要）",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "最終画像のギザギザしたエッジ（羽、草、手すり）を滑らかにします。ゲームはHUDと字幕を同じ画像に描くため、文字の縁も滑らかになります。1080pで1フレームあたり約0.2～0.4 ms（RTX 2060）。",
     "Enhancements": "強化",
-    "Game (2048)": "ゲーム（2048）",
+    "Low (1024)": "低（1024）",
+    "Medium (2048)": "中（2048）",
+    "High (4096)": "高（4096）",
     "Shadow resolution": "影の解像度",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "シャドウマップをゲームの2048x2048の2倍または4倍で描画します（デフォルト：ゲーム）。主な効果は、どのアンチエイリアスでも木や葉の影のちらつきが大幅に減ることです。8192は約8 FPSと最大約2 GBのビデオメモリを消費します（4096はその約4分の1）。ビデオメモリが8 GB以下ならゲームのままにしてください。不足するとカクつきやクラッシュの原因になります。",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "シャドウマップをゲームの2048x2048またはその2倍で描画します（デフォルト：中）。高（4096）は見た目が少し良くなり、木や葉の影のちらつきもやや減りますが、最大約0.5 GBのビデオメモリを使用します。ビデオメモリが8 GB以下なら中のままにしてください。不足するとカクつきやクラッシュの原因になります。",
     "Field of view": "視野角",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "カメラの視野角です。デフォルトの70°は発売時のまま。上げると少年の周りがより広く見えます。ゲーム動作中に反映されます（ポーズメニュー中は不可）。",
     "Game effects (100% = as shipped)": "ゲームのエフェクト（100% = 発売時のまま）",

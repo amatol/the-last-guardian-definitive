@@ -370,7 +370,9 @@
     "launcher.photo_hdr": "Modo foto: guardar también una imagen HDR",
     "launcher.photo_hdr_hint": "Con HDR activado, cada foto se guarda dos veces: una imagen normal que se ve bien en todas partes y una imagen HDR (el nombre termina en -hdr.png) para pantallas HDR; Chrome y Edge la muestran en HDR. Desactivado: solo la imagen normal. Con HDR desactivado solo hay imagen normal.",
     "launcher.shadow_scale": "Resolución de sombras",
-    "launcher.shadow_game": "Juego (2048)",
+    "launcher.shadow_game": "Medio (2048)",
+    "launcher.shadow_low": "Bajo (1024)",
+    "launcher.shadow_high": "Alto (4096)",
     "launcher.graphics_preset": "Preajuste gráfico",
     "launcher.graphics_preset_hint": "Todos los ajustes de imagen y el paquete de texturas a la vez. Stock es el juego tal como se lanzó; guarda los tuyos aquí o en el menú del juego (Insert, pestaña Imagen). PC antiguo o modesto: elige PC modesto (Stock con sombras al 50% de distancia y sombras ligeras; mantiene tu resolución y FPS). Steam Deck: elige Steam Deck (experimental), PC modesto más 1280x800, 30 FPS, sin escalado y sin generación de fotogramas: cuéntanos qué tal va.",
     "launcher.preset_save": "Guardar como preajuste",
@@ -380,7 +382,7 @@
     "launcher.preset_recommended": "Recomendado (predeterminado)",
     "launcher.preset_lowend": "PC modesto",
     "launcher.preset_custom": "Personalizado",
-    "launcher.shadow_hint": "Dibuja los mapas de sombras a 2x o 4x los 2048x2048 del juego (predeterminado: Juego). La mejora principal es mucho menos parpadeo en las sombras de árboles y hojas, con cualquier antialiasing. 8192 cuesta unos 8 FPS y hasta unos 2 GB de memoria de vídeo (4096 alrededor de una cuarta parte). Con 8 GB de memoria de vídeo o menos deja Juego: quedarse sin memoria causa tirones y cierres.",
+    "launcher.shadow_hint": "Dibuja los mapas de sombras a los 2048x2048 del juego o al doble (predeterminado: Medio). Alto (4096) se ve ligeramente mejor, con algo menos de parpadeo en las sombras de árboles y hojas, y usa hasta unos 0,5 GB de memoria de vídeo. Con 8 GB de memoria de vídeo o menos deja Medio: quedarse sin memoria causa tirones y cierres.",
     "launcher.grass_smooth": "Hierba animada en cada fotograma (predeterminado)",
     "launcher.grass_hint": "El juego mueve la mayor parte de la hierba solo cada 4 fotogramas, lo que se ve a saltos a tasas altas. Desactivado es como salió.",
     "launcher.effect_fog_distance": "Distancia de la niebla",
@@ -637,11 +639,10 @@
     },
     "menu:shadow_scale": {
       "name": "Resolución de sombras",
-      "what": "Dibuja los mapas de sombras a 2x o 4x los 2048x2048 del juego (predeterminado: Juego). La mejora principal es mucho menos parpadeo en las sombras de árboles y hojas, con cualquier antialiasing. 8192 cuesta unos 8 FPS y hasta unos 2 GB de memoria de vídeo (4096 alrededor de una cuarta parte). Con 8 GB de memoria de vídeo o menos deja Juego: quedarse sin memoria causa tirones y cierres.",
+      "what": "Dibuja los mapas de sombras a los 2048x2048 del juego o al doble (predeterminado: Medio). Alto (4096) se ve ligeramente mejor, con algo menos de parpadeo en las sombras de árboles y hojas, y usa hasta unos 0,5 GB de memoria de vídeo. Con 8 GB de memoria de vídeo o menos deja Medio: quedarse sin memoria causa tirones y cierres.",
       "choices": {
-        "1": "Juego (2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "Medio (2048)",
+        "2": "Alto (4096)"
       }
     },
     "menu:ssao": {
@@ -1053,9 +1054,11 @@
     "Upscale quality (requires restart)": "Calidad de escalado (requiere reinicio)",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "Suaviza los bordes dentados (plumas, hierba, barandillas) de la imagen final. El juego dibuja su HUD y los subtítulos en la misma imagen, así que también se suavizan los bordes del texto. Unos 0.2 a 0.4 ms por fotograma a 1080p (RTX 2060).",
     "Enhancements": "Mejoras",
-    "Game (2048)": "Juego (2048)",
+    "Low (1024)": "Bajo (1024)",
+    "Medium (2048)": "Medio (2048)",
+    "High (4096)": "Alto (4096)",
     "Shadow resolution": "Resolución de sombras",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "Dibuja los mapas de sombras a 2x o 4x los 2048x2048 del juego (predeterminado: Juego). La mejora principal es mucho menos parpadeo en las sombras de árboles y hojas, con cualquier antialiasing. 8192 cuesta unos 8 FPS y hasta unos 2 GB de memoria de vídeo (4096 alrededor de una cuarta parte). Con 8 GB de memoria de vídeo o menos deja Juego: quedarse sin memoria causa tirones y cierres.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "Dibuja los mapas de sombras a los 2048x2048 del juego o al doble (predeterminado: Medio). Alto (4096) se ve ligeramente mejor, con algo menos de parpadeo en las sombras de árboles y hojas, y usa hasta unos 0,5 GB de memoria de vídeo. Con 8 GB de memoria de vídeo o menos deja Medio: quedarse sin memoria causa tirones y cierres.",
     "Field of view": "Campo de visión",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "Campo de visión de la cámara. Los 70° predeterminados son como salió; más alto muestra más alrededor del niño. Se aplica mientras el juego corre (no en el menú de pausa).",
     "Game effects (100% = as shipped)": "Efectos del juego (100% = como salió)",

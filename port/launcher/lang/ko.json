@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "사진 모드: HDR 사진도 저장",
     "launcher.photo_hdr_hint": "HDR이 켜져 있으면 사진이 두 장 저장됩니다. 어디서나 제대로 보이는 일반 사진과 HDR 화면용 HDR 사진(이름이 -hdr.png로 끝남)입니다. Chrome과 Edge는 HDR로 보여 줍니다. 끔: 일반 사진만 저장. HDR이 꺼져 있으면 일반 사진만 저장됩니다.",
     "launcher.shadow_scale": "그림자 해상도",
-    "launcher.shadow_game": "게임(2048)",
+    "launcher.shadow_game": "중간(2048)",
+    "launcher.shadow_low": "낮음(1024)",
+    "launcher.shadow_high": "높음(4096)",
     "launcher.graphics_preset": "그래픽 프리셋",
     "launcher.graphics_preset_hint": "모든 화면 설정과 텍스처 팩을 한 번에 바꿉니다. Stock은 출시 그대로의 게임입니다. 직접 만든 프리셋은 여기나 게임 내 메뉴(Insert, 이미지 탭)에서 저장하세요. 오래되었거나 사양이 낮은 PC: 저사양 PC를 고르세요(Stock에 그림자 거리 50%와 가벼운 그림자, 해상도와 FPS는 그대로). Steam Deck: Steam Deck(실험적)을 고르세요. 저사양 PC에 1280x800, 30 FPS, 업스케일링 없음, 프레임 생성 끔이 더해집니다. 어떻게 돌아가는지 알려주세요.",
     "launcher.preset_save": "프리셋으로 저장",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "권장(기본값)",
     "launcher.preset_lowend": "저사양 PC",
     "launcher.preset_custom": "사용자 지정",
-    "launcher.shadow_hint": "섀도 맵을 게임의 2048x2048의 2배 또는 4배로 그립니다(기본값: 게임). 가장 큰 이점은 어떤 안티에일리어싱에서도 나무와 잎 그림자의 반짝임이 크게 줄어드는 것입니다. 8192는 약 8 FPS와 최대 약 2GB의 비디오 메모리를 사용합니다(4096은 그 4분의 1 정도). 비디오 메모리가 8GB 이하라면 게임을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
+    "launcher.shadow_hint": "섀도 맵을 게임의 2048x2048 또는 그 2배로 그립니다(기본값: 중간). 높음(4096)은 조금 더 좋아 보이고 나무와 잎 그림자의 반짝임이 약간 줄어들며, 최대 약 0.5GB의 비디오 메모리를 사용합니다. 비디오 메모리가 8GB 이하라면 중간을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
     "launcher.grass_smooth": "풀을 매 프레임 애니메이션(기본값)",
     "launcher.grass_hint": "게임은 대부분의 풀을 4프레임마다 한 번만 움직여 높은 프레임 레이트에서 끊겨 보입니다. 끔은 출시 상태입니다.",
     "launcher.effect_fog_distance": "안개 거리",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "그림자 해상도",
-      "what": "섀도 맵을 게임의 2048x2048의 2배 또는 4배로 그립니다(기본값: 게임). 가장 큰 이점은 어떤 안티에일리어싱에서도 나무와 잎 그림자의 반짝임이 크게 줄어드는 것입니다. 8192는 약 8 FPS와 최대 약 2GB의 비디오 메모리를 사용합니다(4096은 그 4분의 1 정도). 비디오 메모리가 8GB 이하라면 게임을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
+      "what": "섀도 맵을 게임의 2048x2048 또는 그 2배로 그립니다(기본값: 중간). 높음(4096)은 조금 더 좋아 보이고 나무와 잎 그림자의 반짝임이 약간 줄어들며, 최대 약 0.5GB의 비디오 메모리를 사용합니다. 비디오 메모리가 8GB 이하라면 중간을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
       "choices": {
-        "1": "게임(2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "중간(2048)",
+        "2": "높음(4096)"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "계단 현상을 부드럽게 합니다. 업스케일 방식이 끔일 때 선택할 수 있으며, 업스케일러는 자체적으로 처리합니다. DLAA(NVIDIA RTX 카드)와 FSR 4(최신 카드)가 가장 선명하고, XeSS Native AA(최신 카드, Windows 전용)도 그에 가깝고, FSR 3.1은 모든 카드에서 작동하며, TAA는 더 가볍고 부드럽습니다. 게임 자체는 게임의 SMAA만 사용하고, 끔은 아무것도 다듬지 않습니다.",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "최종 이미지의 계단 현상(깃털, 풀, 난간)을 부드럽게 합니다. 게임은 HUD와 자막을 같은 이미지에 그리므로 글자 가장자리도 부드러워집니다. 1080p에서 프레임당 약 0.2~0.4ms(RTX 2060).",
     "Enhancements": "향상",
-    "Game (2048)": "게임(2048)",
+    "Low (1024)": "낮음(1024)",
+    "Medium (2048)": "중간(2048)",
+    "High (4096)": "높음(4096)",
     "Shadow resolution": "그림자 해상도",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "섀도 맵을 게임의 2048x2048의 2배 또는 4배로 그립니다(기본값: 게임). 가장 큰 이점은 어떤 안티에일리어싱에서도 나무와 잎 그림자의 반짝임이 크게 줄어드는 것입니다. 8192는 약 8 FPS와 최대 약 2GB의 비디오 메모리를 사용합니다(4096은 그 4분의 1 정도). 비디오 메모리가 8GB 이하라면 게임을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "섀도 맵을 게임의 2048x2048 또는 그 2배로 그립니다(기본값: 중간). 높음(4096)은 조금 더 좋아 보이고 나무와 잎 그림자의 반짝임이 약간 줄어들며, 최대 약 0.5GB의 비디오 메모리를 사용합니다. 비디오 메모리가 8GB 이하라면 중간을 유지하세요: 부족하면 끊김과 충돌이 생깁니다.",
     "Field of view": "시야각",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "카메라 시야각입니다. 기본값 70°는 출시 상태이며, 높이면 소년 주변이 더 많이 보입니다. 게임 진행 중에 적용됩니다(일시 정지 메뉴에서는 적용 안 됨).",
     "Game effects (100% = as shipped)": "게임 효과(100% = 출시 상태)",

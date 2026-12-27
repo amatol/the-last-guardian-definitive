@@ -179,7 +179,7 @@ def game_presets(folder):
             for line in path.read_text(encoding='utf-8').splitlines():
                 if '=' in line and not line.lstrip().startswith('#'):
                     key, value = line.split('=', 1)
-                    values[key.strip()] = value.strip()
+                    values[key.strip()] = backports_table.current_value(key.strip(), value.strip())
         except OSError:
             continue
         result.append((path.stem, values))
@@ -324,6 +324,8 @@ def canonical_item_value(item, value):
             return '0'
         raise ValueError('bool')
     if item.vtype == 'choice':
+        if not isinstance(value, bool):
+            value = backports_table.current_value(item.key, value)
         if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value) in [c[0] for c in item.choices]:
             return str(value)
         raise ValueError('choice')

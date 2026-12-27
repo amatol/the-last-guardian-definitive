@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
          "output_res=2560x1440\nresolution=1280x720\nengine_fps=60\nhdr=1\nframe_generation=1\n"
          "audio_device=Speakers (Realtek)\naudio_surround=1\ntrophy_key=F9\ntrophy_popup=0\n"
          "key_map=w=up;s=down\nmouse_enabled=1\nmouse_sensitivity=2.25\nmouse_smoothing=0.30\n"
-         "mouse_accel=0.50\nmouse_deadzone=0.10\ndlaa=1\nshadow_scale=3\nsmaa=1\ncolor_adjust=1\n"
+         "mouse_accel=0.50\nmouse_deadzone=0.10\ndlaa=1\nshadow_scale=4\nsmaa=1\ncolor_adjust=1\n"
          "color_brightness=0.10\ncolor_contrast=1.20\ncolor_saturation=0.80\ncolor_gamma=1.10\n"
          "pad_combo_quit=L2+R2+Options\npad_combo_menu=R3+L2\nquit_key=Ctrl+X\npad_photo_shot=Square\n"
          "trico_favourites=3,7,12\ntrico_bar_group=2\nbutton_icons=xbox\nlive_resolution=auto\n"

@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "Modo fotografia: guardar também uma imagem HDR",
     "launcher.photo_hdr_hint": "Com o HDR ligado, cada fotografia é guardada duas vezes: uma imagem normal que fica bem em qualquer lado e uma imagem HDR (nome terminado em -hdr.png) para ecrãs HDR; o Chrome e o Edge mostram-na em HDR. Desligado: só a imagem normal. Com o HDR desligado há só a imagem normal.",
     "launcher.shadow_scale": "Resolução das sombras",
-    "launcher.shadow_game": "Jogo (2048)",
+    "launcher.shadow_game": "Médio (2048)",
+    "launcher.shadow_low": "Baixo (1024)",
+    "launcher.shadow_high": "Alto (4096)",
     "launcher.graphics_preset": "Predefinição gráfica",
     "launcher.graphics_preset_hint": "Todas as definições visuais e o pacote de texturas de uma vez. Stock é o jogo tal como foi lançado; guarda os teus aqui ou no menu do jogo (Insert, separador Imagem). PC antigo ou mais fraco: escolhe PC modesto (Stock com sombras a 50% da distância e sombras leves; mantém a tua resolução e FPS). Steam Deck: escolhe Steam Deck (experimental), PC modesto mais 1280x800, 30 FPS, sem upscaling e geração de fotogramas desligada: diz-nos como corre.",
     "launcher.preset_save": "Guardar como predefinição",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "Recomendado (padrão)",
     "launcher.preset_lowend": "PC modesto",
     "launcher.preset_custom": "Personalizado",
-    "launcher.shadow_hint": "Desenha os mapas de sombra em 2x ou 4x os 2048x2048 do jogo (padrão: Jogo). O ganho principal é muito menos tremulação das sombras de árvores e folhas, com qualquer anti-aliasing. 8192 custa cerca de 8 FPS e até cerca de 2 GB de memória de vídeo (4096 cerca de um quarto disso). Com 8 GB de memória de vídeo ou menos mantenha Jogo: a falta de memória causa engasgos e bloqueios.",
+    "launcher.shadow_hint": "Desenha os mapas de sombra nos 2048x2048 do jogo ou no dobro (padrão: Médio). Alto (4096) fica um pouco melhor, com um pouco menos de tremulação das sombras de árvores e folhas, e usa até cerca de 0,5 GB de memória de vídeo. Com 8 GB de memória de vídeo ou menos mantenha Médio: a falta de memória causa engasgos e bloqueios.",
     "launcher.grass_smooth": "Relva animada cada fotograma (padrão)",
     "launcher.grass_hint": "O jogo move a maior parte da relva só a cada 4 fotogramas, o que fica truncado em taxas altas. Desligado é o original.",
     "launcher.effect_fog_distance": "Distância do nevoeiro",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "Resolução das sombras",
-      "what": "Desenha os mapas de sombra em 2x ou 4x os 2048x2048 do jogo (padrão: Jogo). O ganho principal é muito menos tremulação das sombras de árvores e folhas, com qualquer anti-aliasing. 8192 custa cerca de 8 FPS e até cerca de 2 GB de memória de vídeo (4096 cerca de um quarto disso). Com 8 GB de memória de vídeo ou menos mantenha Jogo: a falta de memória causa engasgos e bloqueios.",
+      "what": "Desenha os mapas de sombra nos 2048x2048 do jogo ou no dobro (padrão: Médio). Alto (4096) fica um pouco melhor, com um pouco menos de tremulação das sombras de árvores e folhas, e usa até cerca de 0,5 GB de memória de vídeo. Com 8 GB de memória de vídeo ou menos mantenha Médio: a falta de memória causa engasgos e bloqueios.",
       "choices": {
-        "1": "Jogo (2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "Médio (2048)",
+        "2": "Alto (4096)"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "Suaviza bordas serrilhadas. Pode ser escolhido com o método de upscaling Desligado; um upscaler faz o seu próprio. DLAA (placas NVIDIA RTX) e FSR 4 (qualquer placa recente) são os mais nítidos, XeSS Native AA (qualquer placa recente, só Windows) chega perto, FSR 3.1 corre em qualquer placa, TAA é mais leve e suave. Do jogo mantém só o SMAA do jogo; Desligado não suaviza nada.",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "Suaviza o serrilhado (penas, relva, grades) na imagem final. O jogo desenha o HUD e as legendas na mesma imagem, então as bordas do texto também são suavizadas. Cerca de 0,2 a 0,4 ms por fotograma em 1080p (RTX 2060).",
     "Enhancements": "Melhorias",
-    "Game (2048)": "Jogo (2048)",
+    "Low (1024)": "Baixo (1024)",
+    "Medium (2048)": "Médio (2048)",
+    "High (4096)": "Alto (4096)",
     "Shadow resolution": "Resolução das sombras",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "Desenha os mapas de sombra em 2x ou 4x os 2048x2048 do jogo (padrão: Jogo). O ganho principal é muito menos tremulação das sombras de árvores e folhas, com qualquer anti-aliasing. 8192 custa cerca de 8 FPS e até cerca de 2 GB de memória de vídeo (4096 cerca de um quarto disso). Com 8 GB de memória de vídeo ou menos mantenha Jogo: a falta de memória causa engasgos e bloqueios.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "Desenha os mapas de sombra nos 2048x2048 do jogo ou no dobro (padrão: Médio). Alto (4096) fica um pouco melhor, com um pouco menos de tremulação das sombras de árvores e folhas, e usa até cerca de 0,5 GB de memória de vídeo. Com 8 GB de memória de vídeo ou menos mantenha Médio: a falta de memória causa engasgos e bloqueios.",
     "Field of view": "Campo de visão",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "Campo de visão da câmara. Padrão 70° é o original; mais alto mostra mais em volta do rapaz. Aplica-se com o jogo em execução (não no menu pausado).",
     "Game effects (100% = as shipped)": "Efeitos do jogo (100% = original)",

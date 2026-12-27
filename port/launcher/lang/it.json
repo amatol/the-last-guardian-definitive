@@ -397,7 +397,9 @@
     "launcher.photo_hdr": "Modalità foto: salva anche un'immagine HDR",
     "launcher.photo_hdr_hint": "Con l'HDR attivo ogni foto viene salvata due volte: un'immagine normale che si vede bene ovunque e un'immagine HDR (nome che termina con -hdr.png) per gli schermi HDR; Chrome ed Edge la mostrano in HDR. Disattivato: solo l'immagine normale. Con l'HDR spento c'è solo l'immagine normale.",
     "launcher.shadow_scale": "Risoluzione ombre",
-    "launcher.shadow_game": "Gioco (2048)",
+    "launcher.shadow_game": "Medio (2048)",
+    "launcher.shadow_low": "Basso (1024)",
+    "launcher.shadow_high": "Alto (4096)",
     "launcher.graphics_preset": "Preset grafico",
     "launcher.graphics_preset_hint": "Tutte le impostazioni dell'immagine e il pacchetto texture insieme. Stock è il gioco come all'uscita; salva i tuoi qui o nel menu di gioco (Ins, scheda Immagine). PC vecchio o modesto: scegli PC modesto (Stock con le ombre al 50% della distanza e ombre leggere; mantiene risoluzione e FPS). Steam Deck: scegli Steam Deck (sperimentale), PC modesto più 1280x800, 30 FPS, niente upscaling e generazione di fotogrammi spenta: facci sapere come va.",
     "launcher.preset_save": "Salva come preset",
@@ -407,7 +409,7 @@
     "launcher.preset_recommended": "Consigliato (predefinito)",
     "launcher.preset_lowend": "PC modesto",
     "launcher.preset_custom": "Personalizzato",
-    "launcher.shadow_hint": "Disegna le mappe delle ombre a 2x o 4x i 2048x2048 del gioco (predefinito: Gioco). Il vantaggio principale è molto meno tremolio delle ombre di alberi e foglie, con qualsiasi anti-aliasing. 8192 costa circa 8 FPS e fino a circa 2 GB di memoria video (4096 circa un quarto). Con 8 GB di memoria video o meno lascia Gioco: esaurirla causa scatti e crash.",
+    "launcher.shadow_hint": "Disegna le mappe delle ombre ai 2048x2048 del gioco o al doppio (predefinito: Medio). Alto (4096) è leggermente migliore, con un po' meno tremolio delle ombre di alberi e foglie, e usa fino a circa 0,5 GB di memoria video. Con 8 GB di memoria video o meno lascia Medio: esaurirla causa scatti e crash.",
     "launcher.grass_smooth": "Erba animata a ogni frame (predefinito)",
     "launcher.grass_hint": "Il gioco muove gran parte dell'erba solo ogni 4 frame, il che sembra a scatti con frame rate alti. Disattivato è come uscito.",
     "launcher.effect_fog_distance": "Distanza della nebbia",
@@ -642,11 +644,10 @@
     },
     "menu:shadow_scale": {
       "name": "Risoluzione ombre",
-      "what": "Disegna le mappe delle ombre a 2x o 4x i 2048x2048 del gioco (predefinito: Gioco). Il vantaggio principale è molto meno tremolio delle ombre di alberi e foglie, con qualsiasi anti-aliasing. 8192 costa circa 8 FPS e fino a circa 2 GB di memoria video (4096 circa un quarto). Con 8 GB di memoria video o meno lascia Gioco: esaurirla causa scatti e crash.",
+      "what": "Disegna le mappe delle ombre ai 2048x2048 del gioco o al doppio (predefinito: Medio). Alto (4096) è leggermente migliore, con un po' meno tremolio delle ombre di alberi e foglie, e usa fino a circa 0,5 GB di memoria video. Con 8 GB di memoria video o meno lascia Medio: esaurirla causa scatti e crash.",
       "choices": {
-        "1": "Gioco (2048)",
-        "2": "4096",
-        "4": "8192"
+        "1": "Medio (2048)",
+        "2": "Alto (4096)"
       }
     },
     "menu:ssao": {
@@ -1062,9 +1063,11 @@
     "Smooths jagged edges. Yours to choose with Upscale method Off; an upscaler does its own. DLAA (NVIDIA RTX cards) and FSR 4 (any recent card) are the sharpest, XeSS Native AA (any recent card, Windows only) is close, FSR 3.1 runs on any card, TAA is lighter and softer. Game's own keeps only the game's SMAA, Off smooths nothing.": "Ammorbidisce i bordi seghettati. Lo scegli tu con Metodo di upscaling su No; un upscaler fa il suo. DLAA (schede NVIDIA RTX) e FSR 4 (qualsiasi scheda recente) sono i più nitidi, XeSS Native AA (qualsiasi scheda recente, solo Windows) ci si avvicina, FSR 3.1 gira su qualsiasi scheda, TAA è più leggero e più morbido. Del gioco tiene solo l'SMAA del gioco, No non smussa nulla.",
     "Smooths jagged edges (feathers, grass, railings) on the final image. The game draws its HUD and subtitles into the same image, so text edges are smoothed too. About 0.2 to 0.4 ms per frame at 1080p (RTX 2060).": "Ammorbidisce i bordi seghettati (piume, erba, ringhiere) sull'immagine finale. Il gioco disegna HUD e sottotitoli nella stessa immagine, quindi vengono ammorbiditi anche i bordi del testo. Circa da 0.2 a 0.4 ms per frame a 1080p (RTX 2060).",
     "Enhancements": "Miglioramenti",
-    "Game (2048)": "Gioco (2048)",
+    "Low (1024)": "Basso (1024)",
+    "Medium (2048)": "Medio (2048)",
+    "High (4096)": "Alto (4096)",
     "Shadow resolution": "Risoluzione ombre",
-    "Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.": "Disegna le mappe delle ombre a 2x o 4x i 2048x2048 del gioco (predefinito: Gioco). Il vantaggio principale è molto meno tremolio delle ombre di alberi e foglie, con qualsiasi anti-aliasing. 8192 costa circa 8 FPS e fino a circa 2 GB di memoria video (4096 circa un quarto). Con 8 GB di memoria video o meno lascia Gioco: esaurirla causa scatti e crash.",
+    "Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.": "Disegna le mappe delle ombre ai 2048x2048 del gioco o al doppio (predefinito: Medio). Alto (4096) è leggermente migliore, con un po' meno tremolio delle ombre di alberi e foglie, e usa fino a circa 0,5 GB di memoria video. Con 8 GB di memoria video o meno lascia Medio: esaurirla causa scatti e crash.",
     "Field of view": "Campo visivo",
     "Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu).": "Campo visivo della telecamera. Il predefinito 70° è come uscito; più alto mostra di più intorno al ragazzo. Si applica mentre il gioco è in corso (non nel menu di pausa).",
     "Game effects (100% = as shipped)": "Effetti di gioco (100% = come uscito)",
