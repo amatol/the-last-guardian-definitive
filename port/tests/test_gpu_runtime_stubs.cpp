@@ -37,6 +37,7 @@ int runtime_memory_set_pool_provider(int (*)(uint64_t, uint64_t), int) { return 
 int runtime_memory_pool_is_gpu(uint64_t* exec_dropped) { if (exec_dropped) *exec_dropped = 0; return 0; }
 uint64_t runtime_memory_gpu_refused(uint64_t* gpu_bytes) { if (gpu_bytes) *gpu_bytes = 0; return 0; }
 void* runtime_low_map(size_t, int) { std::abort(); }
+void* runtime_texture_window(size_t* size) { *size = 0; return nullptr; }
 // The PC Settings row in the game's Options menu (src/probe.c): no game menu here.
 void tlg_door_closed(void) {}
 void tlg_door_menu_gone(void) {}
