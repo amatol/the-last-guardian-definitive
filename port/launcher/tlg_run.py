@@ -1473,7 +1473,8 @@ def build_env(settings, extra=None):
 # 10 = the ICO horns' new shape and colour.
 # 11 = the horns' colour fade without bands (the picture in the game's tile order).
 # 12 = the horns without a glow of their own (they shone in the dark).
-MODELS_VERSION = 12
+# 13 = the horns smoother, matte, and hair around each root as a part of its own (icohair).
+MODELS_VERSION = 13
 MOD_MODEL_KEYS = ('mod_horns', 'mod_foxtail')   # the mods that need the models
 
 

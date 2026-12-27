@@ -410,8 +410,11 @@ end
 -- Mods > ICO horns (tlg.ini mod_horns 1): the boy wears horns on his head bone, a nod to Ico. Own
 -- models (bone white, black tip) from the horn archive the launcher builds; without that archive
 -- the load fails and nothing shows (tried again after the next stage load). A stage load removes
--- them and the next run puts them back.
+-- them and the next run puts them back. The hair around each root is a part of its own (icohair, from the
+-- same archive; an older archive has none, then only the horns show). Height 0.08: the horns come out
+-- through the headband, like Ico's (picked live 2026-12-27; was 0.09).
 local ICOHORN='game/assets/props/level/icohorn_%sx/icohorn_%sx'
+local ICOHAIR='game/assets/props/level/icohair_%sx/icohair_%sx'
 local function Has(n) local ok,v=pcall(function() return Exists(FindObject(n)) end) return ok and v end
 local function Horns(on)
   local H=_TLGHORN
@@ -427,15 +430,19 @@ local function Horns(on)
   if not ok or not head then return end
   H={}
   for _,side in ipairs({'r','l'}) do
-    local got,o=pcall(Load,ICOHORN:format(side,side))
-    local c=got and o and (FindObject(o) or o)
-    if not c then _TLGHORNX=true return end
-    Connect(head,c)
-    c.entityFlags='~Hide'
-    c.rotation='90 90 0'
-    c.scale='1 1 1 1'
-    c.position='0.09 -0.03 0 1'
-    H[#H+1]=c:GetName()
+    for i,path in ipairs({ICOHORN,ICOHAIR}) do
+      local got,o=pcall(Load,path:format(side,side))
+      local c=got and o and (FindObject(o) or o)
+      if not c and i==1 then _TLGHORNX=true return end
+      if c then
+        Connect(head,c)
+        c.entityFlags='~Hide'
+        c.rotation='90 90 0'
+        c.scale='1 1 1 1'
+        c.position='0.08 -0.03 0 1'
+        H[#H+1]=c:GetName()
+      end
+    end
   end
   _TLGHORN=H
 end

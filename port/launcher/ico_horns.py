@@ -47,14 +47,14 @@ def bod(objs, counts):
     return struct.pack('<11I', 1, 21, 44, 44 + len(body), size - 16, size - 16, *counts, 0, 0) + body + st
 
 
-def material(name, cl, nm, sp, rg, spec=1.0, rim=0.1):
+def material(name, cl, nm, sp, rg, spec=1.0, rim=0.1, rough=1.0, pan=0.0):
     T = lambda n: R('Texture', n)
     return bod([('MaterialDefinition', name, [
         ('albedo', T(cl)), ('normal', T(nm)), ('specular', T(sp)), ('roughness', T(rg)),
         ('emissive', T('_black_texture')), ('backlight', T('_black_texture')), ('detailNormal', T('_normal_texture')),
         ('detailMask', T('_black_texture')), ('bloomMask', T('_white_texture')),
-        ('color', C(3.5)), ('texTilePan', V(1, 1, 0, 0)), ('uvSelect', S('UV0')),
-        ('specularIntensity', F(spec)), ('roughnessScale', F(1)), ('bumpScale', F(1)), ('emissiveIntensity', F(0.05)),
+        ('color', C(3.5)), ('texTilePan', V(1, 1, pan, 0)), ('uvSelect', S('UV0')),
+        ('specularIntensity', F(spec)), ('roughnessScale', F(rough)), ('bumpScale', F(1)), ('emissiveIntensity', F(0.05)),
         ('alphaThreshold', F(0.5)), ('refractionAmount', F(0.3)), ('refractionScale', F(0.05)),
         ('incidenceAngleRampIntensity', F(rim)), ('incidenceAngleMaxIntensity', F(-1)), ('incidenceAngleRampRange', F(3)),
         ('incidenceAngleYupCutoff', F(0.5)), ('bloomIntensityOffset', F(0)), ('detailTilePan', V(1, 1, 0, 0)),
@@ -181,6 +181,9 @@ def horn_colours(ring=0.0):
 
     # The game reads the picture in small tiles of 8x8 blocks, not row by row (seen in game: blocks written row by
     # row showed up as a regular grid of dots, and the fade as a few hard bands). Every block goes where it is shown.
+    # Inside a tile the game reads the blocks in another order than written here; that mix gives the horn its
+    # rough, natural look (picked live 12-27 over the exact order, which looked painted). The hair strip's blocks
+    # land on one seam of the horn as a dashed line: the colour shift in the material (HORN_PAN) keeps that off.
     out = bytearray(128 * 128 * 8)
     def put(X, Y, block):
         ty, py, tx, px = Y // 8, Y % 8, X // 8, X % 8
@@ -200,10 +203,11 @@ def horn_colours(ring=0.0):
 
 # ---------------------------------------------------------------- horn shape
 HAIR = ((14, 13, 12), (14, 13, 12))    # black, like the boy's hair
-SURF = (0.0, 150, 0.5, 0.0)             # growth rings 0..1, roughness 0..255, shine strength, edge glow
+SURF = (0.0, 230, 0.0, 0.0)             # growth rings 0..1, roughness 0..255, shine strength, edge glow
+HORN_ROUGH, HORN_PAN = 2.0, 0.012       # roughness scale, colour shift across the horn (both picked live 12-27: matte, no dashed seam)
 # No glow of their own (emissive black, edge glow 0), like every material of the game's own: a glow stays on in
 # the dark, so the horns shone in shaded places (the cave) while the boy's head was dark.
-TUFT = (0.044, 1.1, 0, 0.2)                     # None, or (reach along the horn 0..1, flare at the root, colour 0/1, lock size 0..1)
+TUFT = None                                     # the old tuft, part of the horn; now a part of its own (HAIRY). None, or (reach along the horn 0..1, flare at the root, colour 0/1, lock size 0..1)
 FLIP, INNER = True, False             # faces the other way round / second wall inside, facing inward
 THICK, TILT, SWEEP = 1.0, 0.0, 0.0     # thickness factor, tilt up (degrees), sweep back (degrees)
 # The middle line of ICO's horn, measured root to tip and scaled to our length: points (out, up, z) from
@@ -211,7 +215,9 @@ THICK, TILT, SWEEP = 1.0, 0.0, 0.0     # thickness factor, tilt up (degrees), sw
 SPINE = ((0.0, 0.0, 0.0, 0.0188), (0.0284, 0.0036, -0.0106, 0.0152), (0.0496, 0.0103, -0.0092, 0.0147),
          (0.0755, 0.0245, -0.0065, 0.0147), (0.0872, 0.0398, -0.022, 0.0128), (0.0893, 0.0557, -0.0359, 0.009),
          (0.082, 0.0738, -0.0645, 0.0))
-SIDES, RINGS = 8, 20
+SIDES, RINGS = 24, 60
+# Flat normal map: every value 0, like the game's own (boya_skin_02_nm). The picture is signed, so 0x80 is -1, not 0.
+NM_FLAT = bytes(16)
 _ARC = [0.0]
 for _a, _b in zip(SPINE, SPINE[1:]): _ARC.append(_ARC[-1] + math.dist(_a[:3], _b[:3]))
 _ARC = [a / _ARC[-1] for a in _ARC]
@@ -319,6 +325,54 @@ def horn(mirror):
     return pos, nrm, tan, uv, tris
 
 
+# ---------------------------------------------------------------- hair around the root
+# A part of its own (icohair_rx/lx, plain black), so it can be sized apart from the horn: loose strands of
+# different length, width, lift and curl, each with both sides, plus a ragged collar so no scalp shows between
+# them. Picked live 12-27 ("tuft 2" of three): 110 strands, reach 0.10 of the horn, flare 1.25, width 0.13.
+HAIRY = (110, 0.10, 1.25, 0.13, 5)       # strands, reach along the horn, flare at the root, strand width, seed
+
+
+def hairy(mirror, n, reach, flare, wid, seed):
+    rnd = random.Random(seed); pos, nrm, tan, uv, tris = [], [], [], [], []
+    def frame(t):
+        c = centerline(t); T = norm(sub(centerline(t + 1e-3), c)); B = norm(cross(T, (0, 0, 1))); return c, T, B, cross(B, T)
+    def at(t, a, r):
+        c, T, B, N = frame(t); return tuple(c[i] + r * (math.cos(a) * B[i] + math.sin(a) * N[i]) for i in range(3))
+    T0 = frame(0)[1]
+    def tri(a, b, c, out):
+        n_ = norm(cross(sub(b, a), sub(c, a)))
+        if sum(n_[i] * out[i] for i in range(3)) < 0: b, c, n_ = c, b, tuple(-x for x in n_)
+        for s in (1, -1):     # both sides
+            k = len(pos); q = (a, b, c) if s > 0 else (a, c, b); nn = n_ if s > 0 else tuple(-x for x in n_)
+            for p in q: pos.append(p); nrm.append(nn); tan.append(T0); uv.append((rnd.random(), rnd.random()))
+            tris.append((k, k + 1, k + 2))
+    m = 18; t1s = [reach * (0.15 + 0.2 * rnd.random()) for _ in range(m)]
+    for s in range(m):        # the collar
+        a0, a1 = 2 * math.pi * s / m, 2 * math.pi * (s + 1) / m
+        p0, p1 = at(0, a0, rad(0) * flare), at(0, a1, rad(0) * flare)
+        q0, q1 = at(t1s[s], a0, rad(t1s[s]) + 0.001), at(t1s[(s + 1) % m], a1, rad(t1s[(s + 1) % m]) + 0.001)
+        out = sub(at(0, (a0 + a1) / 2, 1), centerline(0))
+        tri(p0, p1, q0, out); tri(p1, q1, q0, out)
+    for k in range(n):        # the strands
+        a = 2 * math.pi * rnd.random(); ta = 0.03 * rnd.random()
+        tb = ta + reach * (0.3 + 0.95 * rnd.random() ** 1.5)          # mostly short, a few long ones
+        w = wid * (0.4 + 1.2 * rnd.random())                           # thin and thick strands
+        lift = 0.0008 + 0.006 * rnd.random() ** 2                      # most lie flat, some stand off
+        curl = (rnd.random() - 0.5) * 0.9
+        r0 = rad(ta) * flare * (0.85 + 0.35 * rnd.random())
+        tm = (ta + tb) / 2; rm = rad(tm) + lift * 1.3 + 0.0015
+        rl, rr = at(ta, a - w, r0), at(ta, a + w, r0)
+        ml, mr = at(tm, a + curl * 0.4 - w * 0.5, rm), at(tm, a + curl * 0.4 + w * 0.5, rm)
+        tip = at(tb, a + curl, rad(tb) + lift)
+        out = sub(at(tm, a, 1), centerline(tm))
+        tri(rl, rr, ml, out); tri(rr, mr, ml, out); tri(ml, mr, tip, out)
+    if FLIP: tris = [(a, c, b) for a, b, c in tris]
+    if mirror:
+        fl = lambda l: [(-x, y, z) for x, y, z in l]
+        pos, nrm, tan, tris = fl(pos), fl(nrm), fl(tan), [(a, c, b) for a, b, c in tris]
+    return pos, nrm, tan, uv, tris
+
+
 def build(variants=None):
     """variants: list of (THICK, TILT, SWEEP, FLIP, INNER, TUFT, SURF, names); names = None for the shared surface,
     or (material, colour, normal, specular, roughness) paths for an own surface."""
@@ -327,9 +381,9 @@ def build(variants=None):
     D = 'game/textures/props/icohorn_'; shared = ('game/materials/SM_icohorn', D + 'cl', D + 'nm', D + 'sp', D + 'rg')
     def surface(nm):
         MAT, cl, n_, sp, rg = nm
-        files[MAT.lower() + '.bod'] = material(MAT, cl, n_, sp, rg, SURF[2], SURF[3])
+        files[MAT.lower() + '.bod'] = material(MAT, cl, n_, sp, rg, SURF[2], SURF[3], HORN_ROUGH, HORN_PAN)
         files.setdefault(cl + '.gnf', gnf(512, 512, BC1, False, (4, 5, 6, 7), horn_colours(SURF[0])))
-        files.setdefault(n_ + '.gnf', gnf(64, 64, BC5, True, (4, 5, 0, 1), bytes([0x80, 0x80] + [0] * 6) * 2 * 256))
+        files.setdefault(n_ + '.gnf', gnf(64, 64, BC5, True, (4, 5, 0, 1), NM_FLAT * 256))
         files.setdefault(sp + '.gnf', gnf(64, 64, BC1, False, (4, 5, 6, 7), struct.pack('<HHI', rgb565(30, 30, 30), rgb565(30, 30, 30), 0) * 256))
         files.setdefault(rg + '.gnf', gnf(64, 64, BC4, False, (4, 0, 0, 1), bytes([SURF[1], SURF[1]] + [0] * 6) * 256))
     base = SURF; surface(shared)
@@ -348,6 +402,20 @@ def build(variants=None):
         files[path + '_gbuf_verts.data'] = cdat(0xc0000025, 32, vb)
         files[path + '_gbuf_elems.data'] = cdat(0xc0000029, 2, b''.join(struct.pack('<3H', *t) for t in tris))
         files[path + '_gbuf_uv1.data'] = cdat(0xc0000021, 8, b''.join(struct.pack('<2f', *q) for q in uv))
+    if HAIRY and not variants:
+        Dh = 'game/textures/props/icohair_'; MATH = 'game/materials/SM_icohair'
+        files[MATH.lower() + '.bod'] = material(MATH, Dh + 'cl', D + 'nm', D + 'sp', D + 'rg', SURF[2], SURF[3], HORN_ROUGH, 0.0)
+        files[Dh + 'cl.gnf'] = gnf(64, 64, BC1, False, (4, 5, 6, 7), struct.pack('<HHI', rgb565(*HAIR[0]), rgb565(*HAIR[0]), 0) * 256)
+        for side in 'rl':
+            a = 'icohair_' + side + 'x'; path = 'game/assets/props/level/' + a + '/' + a
+            pos, nrm, tan, uv, tris = hairy(side == 'l', *HAIRY)
+            vb = b''.join(struct.pack('<3f', *pos[i]) + sn8(nrm[i]) + b'\x00' + b'\xff' * 4 + sn8(tan[i]) + b'\x7f' + struct.pack('<2f', *uv[i])
+                          for i in range(len(pos)))
+            bmin = tuple(min(p[k] for p in pos) for k in range(3)); bmax = tuple(max(p[k] for p in pos) for k in range(3))
+            files[path + '.bod'] = model(path, a, 'tlg_', MATH, len(pos), len(tris), bmin, bmax)
+            files[path + '_gbuf_verts.data'] = cdat(0xc0000025, 32, vb)
+            files[path + '_gbuf_elems.data'] = cdat(0xc0000029, 2, b''.join(struct.pack('<3H', *t) for t in tris))
+            files[path + '_gbuf_uv1.data'] = cdat(0xc0000021, 8, b''.join(struct.pack('<2f', *q) for q in uv))
     return files
 
 
