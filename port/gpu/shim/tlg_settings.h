@@ -100,7 +100,7 @@ struct Values {
     /// Debug (launcher, at start; tlg_lua.cpp): the game's level select and QA menu.
     std::atomic<bool> level_select{false};
     /// Enhancements (menu, live): shadow map resolution as a multiple of the game's 2048
-    /// (1, 2 or 4; vk_scene_resolution SetShadowScale). 8192 looked barely different, ~8 FPS.
+    /// (1 or 2; vk_scene_resolution SetShadowScale). 4 (8192) was removed: no visible gain.
     std::atomic<int> shadow_scale{1};
     /// Game effects (menu, live): percent of the game's own value, written into its
     /// post-process and camera objects through Lua (tlg_lua.cpp). 100 = as shipped.
@@ -210,6 +210,12 @@ struct Values {
     /// Not a setting: the keyboard or mouse was used last, not a controller (runtime_pad.c,
     /// tlggpu_input_device).
     std::atomic<bool> input_kbm{false};
+    /// Not a setting: how much the game's Controls screen shows (its guideProgressNumber, set at every
+    /// pause: tlg_lua.cpp "--TLGGUIDE"): 0 = the first buttons, 1 = Call Trico, 2 = the mirror too,
+    /// 3 = all. With the mirror our Controls pictures are others (MirrorControls).
+    std::atomic<int> guide_progress{0};
+    /// The boy has the mirror: the game adds "Equip/Unequip Mirror" and a line to a DualShock's d-pad.
+    bool MirrorControls() const { return guide_progress.load() >= 2; }
     /// What the hints show: 0 = PlayStation pad, 1 = Xbox pad, 2 = keyboard and mouse.
     int IconMode() const {
         const int icons = button_icons.load();
@@ -322,6 +328,8 @@ struct Values {
     LockedText audio_device;
     LockedText trophy_key; // tlg: PS4 trophy key, 32 hex digits (issue #60); empty = numbered trophies
     std::atomic<bool> audio_surround{false};
+    /// Mute game sound (tlg.ini audio_mute): silences the game and the trophy chime, live from the menu.
+    std::atomic<bool> audio_mute{false};
     /// Controller button combos (Controls tab + launcher Controller page, tlg.ini pad_combo_*):
     /// PadCombo bits. Quit game (held 2 s, tlg_overlay.cpp), our menu (tlg_overlay.cpp) and the
     /// QA menu of level_select (tlg_lua.cpp) and photo mode on/off (tlg_overlay.cpp). Defaults are the combos the port always used.

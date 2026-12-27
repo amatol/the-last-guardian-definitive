@@ -70,10 +70,9 @@ MENU = [
     _menu('Image', 'hdr', 'bool', '1', 'HDR',
           "The game's own HDR10 output, used when HDR is on in Windows display settings. Recommended: on."),
     _menu('Effects', 'shadow_scale', 'choice', '1', 'Shadow resolution',
-          ("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of "
-           'tree and leaf shadows, with any anti-aliasing. '
-           '8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.'),
-          choices=(('1', 'Game (2048)'), ('2', '4096'), ('4', '8192'))),
+          ("Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). "
+           'High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.'),
+          choices=(('1', 'Medium (2048)'), ('2', 'High (4096)'))),
     _menu('Effects', 'ssao', 'int', '100', 'Ambient occlusion',
           ('Strength of the contact shadows in corners and under grass. 0% turns the pass off (saves a little GPU '
            'time). Above 150% the half-resolution AO shows blocky halos.'), lo=0, hi=400, unit='%'),
@@ -394,6 +393,12 @@ def normalize(item, value):
 
 # Slider steps of the 'float' items (launchers).
 FLOAT_STEPS = {'sharpness': 0.05, 'color_brightness': 0.05, 'color_contrast': 0.05, 'color_saturation': 0.05, 'color_gamma': 0.05}
+
+
+def current_value(key, value):
+    """A value saved by an older version, as the game reads it now: Shadow resolution 8192 (4) was
+    removed and is High (2). tlg_settings.cpp Set does the same."""
+    return '2' if key == 'shadow_scale' and str(value).strip() in ('3', '4') else value
 
 
 def effective(item, states):

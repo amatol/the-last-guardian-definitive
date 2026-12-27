@@ -21,6 +21,7 @@
 #include "native/native_scene_cull.h"
 #include "native/native_vkb.h"
 #include "tlg_settings.h"
+#include "tlg_toggles.h"
 #include "common/logging/log.h"
 
 namespace Core::NativeSceneCull {
@@ -625,7 +626,7 @@ void SkinBounds(u64 o) {
 std::atomic<u64> cascade_setup_runs{0}, cascade_verify_runs{0}, cascade_verify_diffs{0}, cascade_fixed2{0}, cascade_fixed3{0}, cascade_drops{0};
 std::atomic<u32> shadow_base{0}, shadow_written{0}, shadow_size{0};
 std::atomic<u64> shadow_size_writes{0};
-/// Shadow resolution (tlg.ini shadow_scale 1 / 2 / 4) on the new engine: the engine's own setting RenderSettings.shadowMapSize (engine core 0x069a1b40
+/// Shadow resolution (tlg.ini shadow_scale 1 / 2) on the new engine: the engine's own setting RenderSettings.shadowMapSize (engine core 0x069a1b40
 /// -> + 0x48 -> + 0x130 -> + 0x44, 2048 in the game's data) set to the game's value times the scale. Every reader follows that number: the frame's
 /// target check (native_render_frame.cpp, the engine's 0x01c55ca3: release 0x01c7e940 and make the shadow targets again at the new size, 0x01c7df30),
 /// the cascades' texel snapping below (e + 0x114; a change drops the cached cascades), the shadow pass viewport and the 1 / size constants (render device
@@ -642,9 +643,9 @@ u32 ShadowMapSize() {
     if (now != shadow_written.load(std::memory_order_relaxed) || shadow_base.load(std::memory_order_relaxed) == 0) {
         shadow_base.store(now, std::memory_order_relaxed);
     }
-    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 0, 4));
+    const u32 scale = static_cast<u32>(std::clamp(TlgSettings::Get().shadow_scale.load(), 0, 2));
     const u32 base = shadow_base.load(std::memory_order_relaxed);
-    const u32 want = base >= 64 && base <= 4096 ? (scale == 0 ? (base >= 128 ? base / 2 : base) : base * (scale >= 4 ? 4 : scale >= 2 ? 2 : 1)) : base;
+    const u32 want = base >= 64 && base <= 4096 ? (scale == 0 ? (base >= 128 ? base / 2 : base) : base * scale) : base;
     if (want != now) {
         W<u32>(field, want);
         shadow_size_writes.fetch_add(1, std::memory_order_relaxed);
@@ -2175,6 +2176,11 @@ u64 PS4_SYSV_ABI SceneCullTask(u64, u64, u64, u64, u64, u64, u64, u64) {
         CullViews(p);
     }
     return 1ull << 63;
+}
+
+u32 ShadowFilterSize(u32 real) {
+    const u32 base = shadow_base.load(std::memory_order_relaxed);
+    return Core::Vkb::On() && base >= 64 && real > base && !TlgToggle::Disabled2(TlgToggle::ShadowSoftNarrow) ? base : real;
 }
 
 u64 FindHandler(const char* name) {

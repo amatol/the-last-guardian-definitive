@@ -12,7 +12,7 @@ from paths import ROOT
 sys.path.insert(0, str(ROOT / 'launcher'))
 import ico_horns  # noqa: E402
 
-APPROVED = '89b78bb50ba5166d76b6c14a0739238ebea57b8a3f8bb1215986ec6b964455d4'
+APPROVED = '87c6f2ba1b5d2b6bb19b06b672b836a673f953aa48efcccf6f31034babed50ed'   # 12-27: smoother, matte, hair as its own part (picked live)
 
 
 class IcoHorns(unittest.TestCase):
@@ -36,6 +36,7 @@ class IcoHorns(unittest.TestCase):
             builtins.open = real
         self.assertEqual(opened, [])
         self.assertIn('game/assets/props/level/icohorn_rx/icohorn_rx.bod', files)
+        self.assertIn('game/assets/props/level/icohair_rx/icohair_rx.bod', files)
 
 
 if __name__ == '__main__':

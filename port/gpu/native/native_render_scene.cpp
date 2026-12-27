@@ -284,6 +284,7 @@
 #include "native/native_draw.h"
 #include "native/native_hooks.h"
 #include "native/native_render_scene.h"
+#include "native/native_scene_cull.h"
 #include "native/native_test_delay.h"
 #include "native/native_vkb.h"
 #include "native/native_vkb_fg_camera.h"
@@ -2032,7 +2033,7 @@ void BuildCascadeBlock(u64 view, u8* block) {
     W<float>(b + 0x218, lod * R<float>(view + 0x9e8));
     W<u32>(b + 0x21c, R<u32>(view + 0x9ec));
     std::memcpy(block + 0x220, reinterpret_cast<const void*>(view + 0x9f0), 0x10);
-    const float size = static_cast<float>(R<u32>(R<u64>(Global(0x0689eed8)) + 0x4118));
+    const float size = static_cast<float>(Core::NativeSceneCull::ShadowFilterSize(R<u32>(R<u64>(Global(0x0689eed8)) + 0x4118)));
     W<float>(b + 0x230, size);
     W<float>(b + 0x234, R<float>(Global(ShadowClearDepth)) / size);
     W<u32>(b + 0x238, R<u32>(view + 0x364));

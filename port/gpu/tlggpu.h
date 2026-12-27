@@ -120,6 +120,8 @@ typedef struct {
     char device[256];
 } TlgGpuAudioSettings;
 void tlggpu_audio_settings(TlgGpuAudioSettings *settings);
+/* Mute game sound (tlg.ini audio_mute; the menu changes it live), read for every audio buffer. */
+int tlggpu_audio_muted(void);
 /* Freeze report (src/runtime_freeze.c): the GPU library marks its blocking calls (event queue,
  * GPU idle and vblank waits, GPU thread commands, readbacks, page faults) through these hooks. */
 typedef void (*TlgGpuWaitBegin)(const char *kind, const void *object, const char *name, uintptr_t frame);

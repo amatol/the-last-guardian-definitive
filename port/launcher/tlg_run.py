@@ -667,7 +667,7 @@ def read_ini(path):
         for line in path.read_text(encoding='utf-8').splitlines():
             if '=' in line and not line.lstrip().startswith('#'):
                 key, value = line.split('=', 1)
-                values[key.strip()] = value.strip()
+                values[key.strip()] = backports_table.current_value(key.strip(), value.strip())
     except OSError:
         pass
     return values
@@ -1472,7 +1472,9 @@ def build_env(settings, extra=None):
 #     languages, issue #164); the stamp's second word is that language, built again on a change.
 # 10 = the ICO horns' new shape and colour.
 # 11 = the horns' colour fade without bands (the picture in the game's tile order).
-MODELS_VERSION = 11
+# 12 = the horns without a glow of their own (they shone in the dark).
+# 13 = the horns smoother, matte, and hair around each root as a part of its own (icohair).
+MODELS_VERSION = 13
 MOD_MODEL_KEYS = ('mod_horns', 'mod_foxtail')   # the mods that need the models
 
 

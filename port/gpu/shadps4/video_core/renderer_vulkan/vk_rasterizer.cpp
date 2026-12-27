@@ -1460,7 +1460,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         static const char* scene_debug = std::getenv("TLG_SCENE_DEBUG");
         scene_debug_frame = scene_debug && std::remove(scene_debug) == 0;
         scene_targets->debug = scene_debug_frame;
-        scene_targets->SetShadowScale(u32(std::clamp(TlgSettings::Get().shadow_scale.load(), 1, 4)));
+        scene_targets->SetShadowScale(u32(std::clamp(TlgSettings::Get().shadow_scale.load(), 1, 2)));
         scene_targets->SetHalfScale(TlgSettings::Get().half_scale.load() >= 2 ? 2u : 1u);
         scene_targets->ShadowReport();
         texture_pack->Tick();

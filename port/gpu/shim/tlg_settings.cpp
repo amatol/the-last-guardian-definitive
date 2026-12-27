@@ -181,6 +181,10 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.photo_invert_y = std::atoi(value.c_str()) != 0;
         return;
     }
+    if (key == "audio_mute") {
+        v.audio_mute = std::atoi(value.c_str()) != 0;
+        return;
+    }
     if (key == "audio_surround") {
         v.audio_surround = std::atoi(value.c_str()) != 0;
         return;
@@ -238,7 +242,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.level_select = i != 0;
     } else if (key == "shadow_scale") {
         // 0 = half the game's size (1024, the new engine only, issue 373); only the plain text "0", so an unreadable value stays at the game's size
-        v.shadow_scale = i >= 4 ? 4 : i >= 2 ? 2 : value == "0" ? 0 : 1;
+        // 4 (8192) was removed: no visible gain over 4096 for four times the memory; an old file's 4 becomes 2
+        v.shadow_scale = i >= 2 ? 2 : value == "0" ? 0 : 1;
     } else if (std::atomic<int>* effect = EffectSetting(v, key)) {
         *effect = std::clamp(i, 0, 400);
     } else if (key == "fov") {
@@ -1003,7 +1008,8 @@ void Save() {
         std::fprintf(file, "resolution=%s\n", TlgGraphics::OutputSizes[v.resolution.load()].data());
     }
     std::fprintf(file, "frame_generation=%d\n", v.frame_generation.load());
-    std::fprintf(file, "audio_device=%s\naudio_surround=%d\n", v.audio_device.Get().c_str(), int(v.audio_surround.load()));
+    std::fprintf(file, "audio_device=%s\naudio_surround=%d\naudio_mute=%d\n", v.audio_device.Get().c_str(),
+                 int(v.audio_surround.load()), int(v.audio_mute.load()));
     std::fprintf(file, "trophy_key=%s\ntrophy_popup=%d\n", v.trophy_key.Get().c_str(), int(v.trophy_popup.load()));
     std::fprintf(file, "keep_gpu_textures=%d\n", int(v.keep_gpu_textures.load()));
     std::fprintf(file, "shader_prebuild=%d\n", int(v.shader_prebuild.load()));

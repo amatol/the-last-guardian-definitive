@@ -1153,18 +1153,18 @@ void ImageTab() {
     EndTheirs();
     ImGui::SeparatorText(TR("Enhancements"));
     if (BeginRows("##enhancements")) {
-        static const char* const shadow_labels[] = {TR("Game (2048)"), "4096", "8192"};
-        static const int shadow_values[] = {1, 2, 4};
+        static const char* const shadow_labels[] = {TR("Medium (2048)"), TR("High (4096)")};
+        static const int shadow_values[] = {1, 2};
         // both renderers: the new engine through the engine's own shadowMapSize setting (native_scene_cull.cpp ShadowMapSize); the new engine also has
         // 1024 (shadow_scale 0, issue 373: the game's size halved for weak graphics chips; the Classic renderer keeps the game's 2048 for it)
-        static const char* const shadow_labels_new[] = {"1024", TR("Game (2048)"), "4096", "8192"};
-        static const int shadow_values_new[] = {0, 1, 2, 4};
+        static const char* const shadow_labels_new[] = {TR("Low (1024)"), TR("Medium (2048)"), TR("High (4096)")};
+        static const int shadow_values_new[] = {0, 1, 2};
         if (BackendRuns()) {
-            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels_new, shadow_values_new, 4,
-                      TR("Draws the shadow maps at half, 2x or 4x the game's 2048x2048 (default: Game). 1024 is for weak graphics chips such as the Steam Deck: a few % more FPS (3 to 11% measured on an AMD laptop chip, the most at low render sizes), softer shadows, and small shadows (grass, hands) fade. 4096 and 8192 give much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game or lower: running out causes stutter and crashes."), d.shadow_scale, 1);
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels_new, shadow_values_new, 3,
+                      TR("Draws the shadow maps at half or 2x the game's 2048x2048 (default: Medium). Low is for weak graphics chips such as the Steam Deck: a few % more FPS (3 to 11% measured on an AMD laptop chip, the most at low render sizes), softer shadows, and small shadows (grass, hands) fade. High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium or lower: running out causes stutter and crashes."), d.shadow_scale, 1);
         } else {
-            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 3,
-                      TR("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much less shimmer of tree and leaf shadows, with any anti-aliasing. 8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes."), d.shadow_scale, 1);
+            ChoiceRow(TR("Shadow resolution"), s.shadow_scale, shadow_labels, shadow_values, 2,
+                      TR("Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes."), d.shadow_scale, 1);
         }
         SliderRow(TR("Field of view"), s.fov, 50, 110, "%d°",
                   TR("Camera field of view. Default 70° is as shipped; higher shows more around the boy. Applies while the game runs (not in the paused menu)."), d.fov, 70);
@@ -1506,14 +1506,18 @@ void OverlayTab() {
     }
 }
 
-// Sound output (src/runtime_audio.c, tlg.ini audio_device / audio_surround). The game opens its
-// audio at boot, so both apply at the next start. The device list is SDL's (the runtime's own).
+// Sound output (src/runtime_audio.c, tlg.ini audio_mute / audio_device / audio_surround). Mute is
+// live; the game opens its audio at boot, so the other two apply at the next start. The device
+// list is SDL's (the runtime's own).
 void SoundRows() {
     auto& s = TlgSettings::Get();
     ImGui::SeparatorText(TR("Sound"));
     if (!BeginRows("##sound")) {
         return;
     }
+    CheckRow(TR("Mute game sound"), s.audio_mute,
+             TR("Silences the game, including the trophy sound. Works at once; other programs keep their sound."),
+             false);
     Row(TR("Output device"));
     const std::string device = s.audio_device.Get();
     const std::string current = device.empty() ? std::string(TR("System default")) : device;

@@ -413,6 +413,7 @@ TEXT = {
     'color_gamma': 'Gamma (1 = unchanged)',
     'audio': 'Audio',
     'native_audio': 'Native audio (libSceNgs2.sprx from your console)',
+    'audio_mute': 'Mute game sound',
     'audio_device': 'Output device',
     'audio_default': 'System default',
     'audio_surround': 'Always send 7.1 (for Windows Sonic / Dolby Atmos headphones)',
@@ -587,8 +588,9 @@ TEXT = {
                        '(name ending in -hdr.png) for HDR screens; Chrome and Edge show it in HDR. Off: only the normal picture. '
                        'With HDR off there is only the normal picture.'),
     'shadow_scale': 'Shadow resolution',
-    'shadow_game': 'Game (2048)',
-    'shadow_low': '1024 (new engine)',
+    'shadow_game': 'Medium (2048)',
+    'shadow_low': 'Low (1024)',
+    'shadow_high': 'High (4096)',
     'graphics_preset': 'Graphics preset',
     'graphics_preset_hint': ('All look settings and the texture pack at once. Stock is the game as shipped; '
                              'save your own here or in the in-game menu (Insert, Image tab). Older or '
@@ -602,9 +604,8 @@ TEXT = {
     'preset_recommended': 'Recommended (default)',
     'preset_lowend': 'Low-end PC',
     'preset_custom': 'Custom',
-    'shadow_hint': ("Draws the shadow maps at 2x or 4x the game's 2048x2048 (default: Game). The main gain is much "
-                    'less shimmer of tree and leaf shadows, with any anti-aliasing. '
-                    '8192 costs about 8 FPS and up to about 2 GB of video memory (4096 about a quarter of that). With 8 GB of video memory or less keep Game: running out causes stutter and crashes.'),
+    'shadow_hint': ("Draws the shadow maps at the game's 2048x2048 or at 2x that (default: Medium). "
+                    'High looks slightly better, with a bit less shimmer of tree and leaf shadows, and uses up to about 0.5 GB of video memory. With 8 GB of video memory or less keep Medium: running out causes stutter and crashes.'),
     'grass_smooth': 'Grass animated every frame (default)',
     'grass_hint': ('The game moves most grass only every 4th frame, which looks choppy at high frame rates. '
                    'Off is as shipped.'),
@@ -876,7 +877,7 @@ COLOR_RANGES = {'color_brightness': (-0.5, 0.5), 'color_contrast': (0.5, 1.5),
 # (tlg_settings.cpp). Effects: key -> (default, low, high[, unit]) in percent unless a unit is
 # given, the default as shipped (so also the PS4 value).
 # 0 = 1024, half the game's size: the new engine only (issue 373); the Classic renderer keeps 2048 for it
-SHADOW_SCALES = [0, 1, 2, 4]
+SHADOW_SCALES = [0, 1, 2]
 # tlg.ini lod_bias is in quarter steps (-12..4 = -3.00..+1.00); default -4 (-1.00), PS4 0.
 LOD_BIAS_DEFAULT = -4
 ANISO_LEVELS = [0, 2, 4, 8, 16]  # 0 = the game's own (PS4); default 16
@@ -2473,7 +2474,7 @@ class Launcher:
                   ).grid(row=4, column=0, columnspan=3, sticky='w')
 
     def build_sound_output(self, parent):
-        """Output device and 'Always send 7.1' (tlg.ini audio_device / audio_surround, also in the
+        """Mute, output device and 'Always send 7.1' (tlg.ini audio_mute / audio_device / audio_surround, also in the
         in-game menu's Controls tab). Kept in tlg.ini only, so a change made in the game stays. The
         device names come from user/audio_devices.txt, which the game writes at every start."""
         ini_path = tlg_run.USER_DIR / 'tlg.ini'
@@ -2496,8 +2497,12 @@ class Launcher:
         ttk.Checkbutton(parent, text=self.t('audio_surround'), variable=surround,
                         command=lambda: tlg_run.update_ini(ini_path, {'audio_surround': int(surround.get())})
                         ).grid(row=3, column=0, sticky='w', pady=2)
+        mute = tk.BooleanVar(value=ini.get('audio_mute', '0') == '1')
+        ttk.Checkbutton(parent, text=self.t('audio_mute'), variable=mute,
+                        command=lambda: tlg_run.update_ini(ini_path, {'audio_mute': int(mute.get())})
+                        ).grid(row=4, column=0, sticky='w', pady=2)
         ttk.Label(parent, text=self.t('audio_hint'), foreground=MUTED, wraplength=380).grid(
-            row=4, column=0, sticky='w')
+            row=5, column=0, sticky='w')
 
     def build_drool(self, parent):
         """Built-in mods on the Extras page: Trico's drool (its story sits behind the "?": the developers built it
@@ -3991,9 +3996,9 @@ class Launcher:
         scene.grid(row=0, column=1, sticky='nsew', padx=(8, 0), pady=(0, 8))
         scene.columnconfigure(1, weight=1)
         ttk.Label(scene, text=self.t('shadow_scale')).grid(row=3, column=0, sticky='w')
-        shadow = ttk.Combobox(scene, values=[self.t('shadow_low'), self.t('shadow_game'), '4096', '8192'], state='readonly', width=18)
+        shadow = ttk.Combobox(scene, values=[self.t('shadow_low'), self.t('shadow_game'), self.t('shadow_high')], state='readonly', width=18)
         scale = number('shadow_scale', 1)
-        shadow.current(3 if scale >= 4 else 2 if scale >= 2 else 0 if scale == 0 else 1)
+        shadow.current(2 if scale >= 2 else 0 if scale == 0 else 1)
         shadow.grid(row=3, column=1, sticky='w', padx=6, pady=2)
         shadow.bind('<<ComboboxSelected>>', lambda _: write({'shadow_scale': SHADOW_SCALES[shadow.current()]}))
         hint(scene, 4, 'shadow_hint', self.t('shadow_game'), self.t('shadow_game'))
