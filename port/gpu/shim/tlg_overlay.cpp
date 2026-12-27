@@ -1506,14 +1506,18 @@ void OverlayTab() {
     }
 }
 
-// Sound output (src/runtime_audio.c, tlg.ini audio_device / audio_surround). The game opens its
-// audio at boot, so both apply at the next start. The device list is SDL's (the runtime's own).
+// Sound output (src/runtime_audio.c, tlg.ini audio_mute / audio_device / audio_surround). Mute is
+// live; the game opens its audio at boot, so the other two apply at the next start. The device
+// list is SDL's (the runtime's own).
 void SoundRows() {
     auto& s = TlgSettings::Get();
     ImGui::SeparatorText(TR("Sound"));
     if (!BeginRows("##sound")) {
         return;
     }
+    CheckRow(TR("Mute game sound"), s.audio_mute,
+             TR("Silences the game, including the trophy sound. Works at once; other programs keep their sound."),
+             false);
     Row(TR("Output device"));
     const std::string device = s.audio_device.Get();
     const std::string current = device.empty() ? std::string(TR("System default")) : device;

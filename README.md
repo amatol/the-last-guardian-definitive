@@ -404,7 +404,8 @@ The game mixes in 7.1. Set Windows (or your Linux sound server) to 5.1 or 7.1 an
 goes to its own speaker; on a stereo device you get a stereo mix-down. In the launcher (Settings,
 Audio) or the in-game menu (Controls, Sound) you can pick the **output device** and turn on
 **Always send 7.1**: then a stereo headset gets all 8 channels, so Windows Sonic or Dolby Atmos for
-Headphones turn them into headphone surround. Both apply at the next start.
+Headphones turn them into headphone surround. Both apply at the next start. **Mute game sound**, in the
+same place, silences only the game; in the in-game menu it works at once.
 
 ## Soundtrack
 

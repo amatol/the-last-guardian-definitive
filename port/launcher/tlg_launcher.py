@@ -413,6 +413,7 @@ TEXT = {
     'color_gamma': 'Gamma (1 = unchanged)',
     'audio': 'Audio',
     'native_audio': 'Native audio (libSceNgs2.sprx from your console)',
+    'audio_mute': 'Mute game sound',
     'audio_device': 'Output device',
     'audio_default': 'System default',
     'audio_surround': 'Always send 7.1 (for Windows Sonic / Dolby Atmos headphones)',
@@ -2473,7 +2474,7 @@ class Launcher:
                   ).grid(row=4, column=0, columnspan=3, sticky='w')
 
     def build_sound_output(self, parent):
-        """Output device and 'Always send 7.1' (tlg.ini audio_device / audio_surround, also in the
+        """Mute, output device and 'Always send 7.1' (tlg.ini audio_mute / audio_device / audio_surround, also in the
         in-game menu's Controls tab). Kept in tlg.ini only, so a change made in the game stays. The
         device names come from user/audio_devices.txt, which the game writes at every start."""
         ini_path = tlg_run.USER_DIR / 'tlg.ini'
@@ -2496,8 +2497,12 @@ class Launcher:
         ttk.Checkbutton(parent, text=self.t('audio_surround'), variable=surround,
                         command=lambda: tlg_run.update_ini(ini_path, {'audio_surround': int(surround.get())})
                         ).grid(row=3, column=0, sticky='w', pady=2)
+        mute = tk.BooleanVar(value=ini.get('audio_mute', '0') == '1')
+        ttk.Checkbutton(parent, text=self.t('audio_mute'), variable=mute,
+                        command=lambda: tlg_run.update_ini(ini_path, {'audio_mute': int(mute.get())})
+                        ).grid(row=4, column=0, sticky='w', pady=2)
         ttk.Label(parent, text=self.t('audio_hint'), foreground=MUTED, wraplength=380).grid(
-            row=4, column=0, sticky='w')
+            row=5, column=0, sticky='w')
 
     def build_drool(self, parent):
         """Built-in mods on the Extras page: Trico's drool (its story sits behind the "?": the developers built it

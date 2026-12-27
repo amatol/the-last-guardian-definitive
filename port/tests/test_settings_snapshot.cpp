@@ -56,7 +56,7 @@ const char* const Keys[] = {
     "key_map", "audio_device", "trophy_key", "pad_combo_quit", "pad_combo_menu", "pad_combo_qa",
     "pad_combo_photo", "quit_key", "pad_photo_shot", "pad_photo_up", "pad_photo_down", "pad_photo_fast",
     "pad_photo_slow", "pad_photo_help", "pad_photo_world", "pad_photo_sticks", "pad_photo_bogus",
-    "photo_invert_y", "audio_surround", "upscaler", "preset", "sharpen", "sharpness", "jitter", "reactive",
+    "photo_invert_y", "audio_surround", "audio_mute", "upscaler", "preset", "sharpen", "sharpness", "jitter", "reactive",
     "object_motion", "reactive_scale", "reactive_threshold", "reactive_max", "fsr_velocity", "dlss_preset",
     "debug_view", "show_fps", "display_mode", "vsync", "fps_limit", "fsr1", "rcas", "rcas_strength",
     "game_smaa", "dlaa", "level_select", "shadow_scale", "bloom", "dof", "motion_blur", "vignette_add",

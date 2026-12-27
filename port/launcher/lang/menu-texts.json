@@ -197,6 +197,8 @@
  "ready",
  "Shader cache",
  "Sound",
+ "Mute game sound",
+ "Silences the game, including the trophy sound. Works at once; other programs keep their sound.",
  "Output device",
  "System default",
  "Where the game's sound goes. Applies at the next start; an unplugged device falls back to the system default.",

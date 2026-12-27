@@ -627,6 +627,10 @@ extern "C" void tlggpu_audio_settings(TlgGpuAudioSettings* out) {
     std::snprintf(out->device, sizeof(out->device), "%s", s.audio_device.Get().c_str());
 }
 
+extern "C" int tlggpu_audio_muted(void) {
+    return TlgSettings::Get().audio_mute ? 1 : 0;
+}
+
 extern "C" void tlggpu_input_settings(TlgGpuInputSettings* out) {
     const auto& s = TlgSettings::Get();
     out->mouse_enabled = s.mouse_enabled ? 1 : 0;

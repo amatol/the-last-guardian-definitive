@@ -328,6 +328,8 @@ struct Values {
     LockedText audio_device;
     LockedText trophy_key; // tlg: PS4 trophy key, 32 hex digits (issue #60); empty = numbered trophies
     std::atomic<bool> audio_surround{false};
+    /// Mute game sound (tlg.ini audio_mute): silences the game and the trophy chime, live from the menu.
+    std::atomic<bool> audio_mute{false};
     /// Controller button combos (Controls tab + launcher Controller page, tlg.ini pad_combo_*):
     /// PadCombo bits. Quit game (held 2 s, tlg_overlay.cpp), our menu (tlg_overlay.cpp) and the
     /// QA menu of level_select (tlg_lua.cpp) and photo mode on/off (tlg_overlay.cpp). Defaults are the combos the port always used.
