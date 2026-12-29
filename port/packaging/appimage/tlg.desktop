@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=The Last Guardian
+Comment=The Last Guardian (PC port)
+Exec=AppRun
+Icon=tlg
+Terminal=false
+Categories=Game;
+StartupWMClass=tlg-pc

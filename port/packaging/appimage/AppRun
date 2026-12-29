@@ -1,0 +1,63 @@
+#!/bin/sh
+# AppRun for The Last Guardian AppImage.
+# The squashfs mounted by the AppImage is read-only, while the port keeps its generated files
+# (out/boot-linked.bin, out/logs, caches) and saves (user/) next to the launcher. On first start,
+# and after an AppImage update, copy the payload into a writable per-user folder and run the
+# launcher from there: the launcher window by default, the game directly with --play.
+# Folder: $TLG_APPIMAGE_DIR, else ${XDG_DATA_HOME:-~/.local/share}/tlg-definitive.
+# Put libSceNgs2.sprx (optional, native audio) in <that folder>/system_lib/.
+set -eu
+
+here=${APPDIR:-$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)}
+payload="$here/usr/lib/tlg"
+launcher="The Last Guardian"
+if [ ! -f "$payload/$launcher" ]; then
+    echo "The Last Guardian: the AppImage payload is missing ($payload)" >&2
+    exit 1
+fi
+
+data=${TLG_APPIMAGE_DIR:-${XDG_DATA_HOME:-${HOME:?}/.local/share}/tlg-definitive}
+mkdir -p -- "$data" 2>/dev/null || {
+    echo "The Last Guardian: cannot create the data folder $data" >&2
+    exit 1
+}
+data=$(CDPATH= cd -- "$data" && pwd)
+
+# tlg_vulkan.py keeps its NVIDIA ICD symlink cache in TLG_DATA_DIR.
+if [ -z "${TLG_DATA_DIR:-}" ]; then
+    TLG_DATA_DIR=$data
+    export TLG_DATA_DIR
+fi
+
+# The VERSION file is written by packaging/linux/package.sh (release tag or vDATE-commit), so a
+# new AppImage refreshes the copy; the probe size catches local rebuilds with the same version.
+version=$(head -n 1 "$payload/VERSION" 2>/dev/null || true)
+probe_size=$(wc -c < "$payload/out/tlg-probe" 2>/dev/null || echo 0)
+stamp_value="$version|$probe_size"
+stamp="$data/.appimage-payload"
+
+# Serialise first starts: two quick clicks must not copy into the folder at the same time.
+locked=0
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$data/.appimage-lock"
+    flock 9
+    locked=1
+fi
+
+if [ "$(cat "$stamp" 2>/dev/null || true)" != "$stamp_value" ] || [ ! -f "$data/$launcher" ]; then
+    echo "The Last Guardian: preparing $data (first start or new version)..." >&2
+    # Refresh the program files. user/ (saves, tlg.ini, mods), system_lib/ and generated files
+    # (out/logs, out/*.bin, caches) are not in the payload, so they stay as they are.
+    cp -a "$payload/." "$data/" || {
+        echo "The Last Guardian: copying the payload to $data failed (disk full?)" >&2
+        exit 1
+    }
+    printf '%s\n' "$stamp_value" > "$stamp"
+fi
+
+if [ "$locked" = 1 ]; then
+    exec 9>&-
+fi
+
+cd -- "$data" || exit 1
+exec "$data/$launcher" "$@"

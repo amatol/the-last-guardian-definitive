@@ -249,6 +249,54 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # Fork addition: x86_64 AppImage wrapping the Linux package of the `linux` job (artifact only,
+  # never published by the release job). Packaging: port/packaging/appimage/README.md.
+  appimage:
+    needs: [linux]
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: port
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tlg-linux-x86_64
+          path: port/dist
+      - name: AppImage tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends desktop-file-utils squashfs-tools
+      - name: Build AppImage
+        run: bash packaging/appimage.sh
+      - name: Smoke test AppImage
+        # No FUSE on the runner: --appimage-extract proves the runtime starts and the squashfs
+        # holds AppRun and the payload. AppRun then prepares its writable data folder once.
+        run: |
+          out=$(mktemp -d)
+          (cd "$out" && "$GITHUB_WORKSPACE/port/dist/tlg-x86_64.AppImage" --appimage-extract > /dev/null)
+          test -x "$out/squashfs-root/AppRun"
+          test -f "$out/squashfs-root/tlg.desktop"
+          test -L "$out/squashfs-root/.DirIcon"
+          test -x "$out/squashfs-root/usr/lib/tlg/The Last Guardian"
+          test -f "$out/squashfs-root/usr/lib/tlg/out/gpu/libtlggpu.so"
+          # First start: copies the payload, then opens the launcher (no display here: it exits).
+          timeout 90 env TLG_APPIMAGE_DIR="$out/data" DISPLAY= "$out/squashfs-root/AppRun" > "$out/run1.log" 2>&1 || true
+          grep -q "preparing" "$out/run1.log"
+          test -x "$out/data/The Last Guardian"
+          test -f "$out/data/out/gpu/libtlggpu.so"
+          test -f "$out/data/.appimage-payload"
+          # Second start: the copy is skipped.
+          timeout 90 env TLG_APPIMAGE_DIR="$out/data" DISPLAY= "$out/squashfs-root/AppRun" > "$out/run2.log" 2>&1 || true
+          ! grep -q "preparing" "$out/run2.log"
+          rm -rf "$out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tlg-x86_64.AppImage
+          path: port/dist/tlg-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 3
+
   release:
     needs: [linux, windows]
     # Only a pushed v* tag publishes; integration pushes and pull requests stop at the artifacts.
