@@ -19,7 +19,7 @@ if [[ ! -f "$stage/The Last Guardian" ]]; then
     tar -C "$work" -xzf "$tarball"
     stage=$work/$name
 fi
-[[ -f "$stage/The Last Guardian" ]] || { echo "No $name folder in $tarball" >&2; exit 1; }
+[[ -f "$stage/The Last Guardian" ]] || { echo "The $name package has no The Last Guardian executable" >&2; exit 1; }
 
 appdir=$work/$PORT_SLUG.AppDir
 mkdir -p "$appdir/usr/lib" "$appdir/usr/share/applications" \
