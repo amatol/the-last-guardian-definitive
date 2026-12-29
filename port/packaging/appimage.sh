@@ -7,7 +7,7 @@
 # launcher from there (see packaging/appimage/README.md).
 # APPIMAGETOOL=/path/to/appimagetool uses an existing appimagetool instead of downloading 1.9.1.
 set -euo pipefail
-cd -- "$(dirname -- "$0")/../.."
+cd -- "$(dirname -- "$0")/.."
 # shellcheck source=port.env
 source packaging/port.env
 name=${TLG_PACKAGE_NAME:-$PORT_SLUG-linux-x86_64}
