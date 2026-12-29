@@ -2,8 +2,9 @@
 # Builds dist/tlg-x86_64.AppImage: the regular tlg-linux-x86_64 package wrapped with the AppImage
 # runtime. Uses out/stage/tlg-linux-x86_64 from packaging/linux/package.sh, or unpacks
 # dist/tlg-linux-x86_64.tar.gz (for example the artifact of the linux CI job) when the staged
-# folder is missing. AppRun copies the read-only payload to a writable per-user folder and starts
-# the launcher from there (see packaging/appimage/README.md).
+# folder is missing. AppRun copies the read-only payload to a writable per-user folder
+# ($TLG_APPIMAGE_DIR, default ${XDG_DATA_HOME:-~/.local/share}/tlg-definitive) and starts the
+# launcher from there (see packaging/appimage/README.md).
 # APPIMAGETOOL=/path/to/appimagetool uses an existing appimagetool instead of downloading 1.9.1.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/../.."

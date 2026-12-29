@@ -922,6 +922,7 @@ Read by the launcher, build.sh and the packaging and test scripts, not by the ga
 
 | Switch | Values (default) | Kind | What it does |
 |---|---|---|---|
+| `TLG_APPIMAGE_DIR` | path (default ${XDG_DATA_HOME:-~/.local/share}/tlg-definitive) | player | AppImage only (AppRun): writable folder the payload is copied into and the launcher runs from; user/, system_lib/ and logs survive AppImage updates. |
 | `TLG_BUNDLED_VK_DRIVER_FILES` | colon-separated ICD json paths (default unset) | build | Becomes VK_DRIVER_FILES (after a found host NVIDIA ICD) unless VK_DRIVER_FILES/VK_ICD_FILENAMES are set; set by the packaged Linux launch. |
 | `TLG_DATA_DIR` | path (default $XDG_DATA_HOME/tlg or ~/.local/share/tlg) | player | AppImage data folder; tlg_vulkan.py keeps its NVIDIA ICD symlink cache there. |
 | `TLG_DERIVED` | comma-separated variable names (written by the launcher, currently TLG_RENDER_RESOLUTION) | player | Internal: on "Apply and restart" these variables are removed so the launcher derives them again. |
@@ -950,6 +951,7 @@ Read by the launcher, build.sh and the packaging and test scripts, not by the ga
 | `TLG_SPEC_NAME` | name (required) | build | Name of the frozen launcher executable. |
 | `TLG_SPEC_ROOT` | path to port/ (required) | build | Root folder PyInstaller freezes the launcher from. |
 | `TLG_SPEC_TK` | file name (required) | build | Launcher script under launcher/ that PyInstaller freezes. |
+| `TLG_STAGE_DIR` | path (default out/stage/$TLG_PACKAGE_NAME) | build | packaging/appimage.sh: staged Linux package folder to wrap instead of unpacking dist/$TLG_PACKAGE_NAME.tar.gz. |
 | `TLG_TAIL_CLIMB_FIX` | 1/true/yes/on, any case (default off in code; launcher sets 1) | player | Applies the tail_climb_fix eboot patches (DeformableBridge SolveMove, PR #171) against stutter and sliding on Trico's tail. Debug > Flags, ticked. |
 | `TLG_TEST_NO_GPU` | any non-empty value (default unset) | build | `build.sh --test` skips CMake tests that need a GPU (ctest -LE gpu), for CI. |
 | `TLG_TEXPACK_KIT_URL` | URL or local folder (default github.com/tabnul/ps4-texturepack-generator/releases/download/kit-v1) | test | Where the texture-pack builder downloads its kit from. |
