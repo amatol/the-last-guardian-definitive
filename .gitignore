@@ -36,3 +36,6 @@ port/pgo/*
 port/user
 /game
 port/dist/
+
+# Local agent knowledge base (kept out of the fork)
+/local-notes/
